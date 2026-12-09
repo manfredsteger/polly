@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
+- CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).
+- DOCKERHUB: version examples updated to 0.1.0-beta.10.
+- RELEASING: checklist reminds to update version strings in README and DOCKERHUB.
+
 ## [0.1.0-beta.10] - 2026-11-09
 
 ### Changed

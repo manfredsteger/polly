@@ -114,6 +114,7 @@ Polly folgt [Semantic Versioning](https://semver.org/):
 - [ ] `package-lock.json` enthält dieselbe Projektversion wie `package.json`
 - [ ] `SELF-HOSTING.md` aktuell
 - [ ] `DOCKERHUB.md` aktuell (Versions-Tag-Beispiel, ENV-Vars)
+- [ ] Versionsangaben in `README.md` und `DOCKERHUB.md` auf die neue Version gesetzt (Badge, `git clone --branch`, `docker pull`, Links): `grep -n 'beta\.' README.md DOCKERHUB.md`
 - [ ] Branch nach GitHub gepusht, PR nach `main` gemergt
 - [ ] Tag auf dem gemergten `main`-Commit erstellt und nach GitHub gepusht
 - [ ] `main` und Tag auch nach GitLab gepusht

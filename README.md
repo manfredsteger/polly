@@ -1,14 +1,20 @@
-# Polly 🗳️
+<h1 align="center">Polly 🗳️</h1>
+
+<p align="center"><strong>Self-hosted scheduling polls, surveys and sign-up lists for teams</strong></p>
+
+<div align="center">
 
 [![Build Status](https://github.com/manfredsteger/polly/actions/workflows/ci.yml/badge.svg)](https://github.com/manfredsteger/polly/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.1.0--beta.10-blueviolet.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg)](https://www.typescriptlang.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://hub.docker.com/r/manfredsteger/polly)
 [![Changelog](https://img.shields.io/badge/Changelog-Keep%20a%20Changelog-E05735.svg)](CHANGELOG.md)
-[![Roadmap](https://img.shields.io/badge/Roadmap-2025--2026-00B4D8.svg)](ROADMAP.md)
+[![Roadmap](https://img.shields.io/badge/Roadmap-view-00B4D8.svg)](ROADMAP.md)
 
 **Open-source alternative to Doodle, Calendly, and LettuceMeet**
+
+</div>
 
 Finding a meeting date, running a quick survey or filling sign-up slots usually means sending your participants' names and email addresses to an external cloud service. Polly does these three jobs on your own server: you create the poll, share a link, and people vote without needing an account.
 
@@ -216,7 +222,7 @@ npm run db:push
 # Start development server
 npm run dev
 
-# Open http://localhost:3080
+# Open http://localhost:5000
 ```
 
 ## ⚙️ Configuration
@@ -238,6 +244,9 @@ npm run dev
 | `APP_URL` | Public URL of your application (used for OIDC redirects, email links, QR codes, sharing) | `https://poll.example.com` |
 
 > **Note:** `BASE_URL` and `VITE_APP_URL` are supported as legacy aliases. Use `APP_URL` for new deployments.
+
+<details>
+<summary><strong>Optional settings</strong>: email, Keycloak, AI, virus scanning, branding, initial admin, advanced (click to expand)</summary>
 
 ### Email (SMTP) — Optional
 
@@ -337,14 +346,16 @@ database. Normal application operation does not require one. See [TESTING.md](TE
 | `TEST_DATABASE_URL` | Separate database for automated tests; see [Testing Guide](TESTING.md#automated-tests-and-database-isolation) | — |
 | `TEST_DATABASE_SSL` | SSL option for the test database connection | `false` |
 
+</details>
+
 ## 🏗️ Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| **Frontend** | React 18, TypeScript, Vite |
+| **Frontend** | React 18, TypeScript, Vite 6 |
 | **UI** | Shadcn/ui, Radix UI, Tailwind CSS |
 | **State** | TanStack Query v5 |
-| **Backend** | Express.js, TypeScript |
+| **Backend** | Node.js 24 LTS, Express.js, TypeScript |
 | **Database** | PostgreSQL, Drizzle ORM |
 | **Auth** | bcrypt + express-session (local), `openid-client` (Keycloak OIDC) |
 | **AI** | GWDG KISSKI / SAIA (OpenAI-compatible), Whisper for speech-to-text |
@@ -393,8 +404,10 @@ database. Normal application operation does not require one. See [TESTING.md](TE
 npm run dev          # Start development server (frontend + backend)
 npm run build        # Build for production
 npm start            # Start production server
+npm run check        # TypeScript type check
 npm run db:push      # Push schema changes to database
-npm run db:studio    # Open Drizzle Studio (DB viewer)
+make db-studio       # Open Drizzle Studio (DB viewer, Docker)
+make test            # Run the test suite (Docker)
 ```
 
 ## 🎨 Customization
@@ -425,8 +438,11 @@ Polly ships as an installable Progressive Web App. Chrome, Edge, and Safari/iOS 
 - Server-side validation of all inputs with Zod
 - Email ownership verification for registered users
 - Role-based access control
-- CSRF protection
+- CSRF protection via `SameSite=Lax` session cookies
 - Secure password hashing with bcrypt
+- Rate limiting on login, voting and API endpoints
+- Optional ClamAV virus scanning for uploads
+- Optional MFA (TOTP) for administrators
 - AI API key proxying (server-side only)
 
 ## 🐳 Docker Deployment
@@ -466,19 +482,19 @@ make publish IMAGE_NAME=yourusername/polly
 
 ```bash
 # Build and run
-docker-compose up -d --build
+docker compose up -d --build
 
 # View logs
-docker-compose logs -f app
+docker compose logs -f app
 
 # Stop
-docker-compose down
+docker compose down
 ```
 
 ### Development with Hot Reload
 
 ```bash
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
 ### Docker Hub
@@ -500,16 +516,16 @@ See [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md) for production deployment ins
 
 ## 📖 API Documentation
 
-All API endpoints use the `/api/v1/` prefix. Full OpenAPI specification available in `docs/openapi.yaml`.
+All API endpoints use the `/api/v1/` prefix. The tables below show the most important ones; the full OpenAPI specification is in [`docs/openapi.yaml`](docs/openapi.yaml).
 
 ### Public Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v1/polls/public/:token` | Get poll by public token |
-| POST | `/api/v1/polls/:publicToken/vote` | Submit vote |
+| POST | `/api/v1/polls/:token/vote` | Submit vote |
 | GET | `/api/v1/polls/:token/results` | Get poll results |
-| GET | `/api/v1/polls/:publicToken/calendar.ics` | ICS calendar export |
+| GET | `/api/v1/polls/:token/export/ics` | ICS calendar export |
 
 ### Authenticated Endpoints
 
@@ -532,7 +548,7 @@ All API endpoints use the `/api/v1/` prefix. Full OpenAPI specification availabl
 
 ### WebSocket (Real-Time Voting)
 
-Connect to `/ws` for live vote updates during presentations. Events: `vote_update`, `slot_update`.
+Connect to `/ws/live-voting` for live vote updates during presentations. Events: `vote_update`, `slot_update`.
 
 ## 🗺️ Roadmap
 
@@ -545,7 +561,7 @@ Polly is currently in **Beta**. Our focus areas:
 | ✉️ | **Notifications** – End-Poll mails for all poll types, voter cancellation | ✅ Released (beta.3) |
 | 🛡️ | **Guest Access & Admin MFA** – separate guest policies plus a recoverable MFA requirement | ✅ Released (beta.3) |
 | 🐳 | **Docker Zero-Config** – fixed plain-HTTP cookie regression | ✅ Released (beta.3) |
-| 🔐 | **Keycloak SSO (OIDC)** – Enterprise single sign-on, full E2E coverage | In Progress |
+| 🔐 | **Keycloak SSO (OIDC)** – single sign-on with role mapping and generic OIDC (e.g. Authentik) released; full E2E coverage | In Progress |
 | 🔌 | **OpenAI-Compatible Provider Slots** – swap in custom inference endpoints | Planned (1.0) |
 | 💬 | **Matrix / Element Chatbot** – manage polls from Matrix chat | Planned (1.0) |
 | 🇪🇺 | **European DC Focus** – simplified deployment for EU data centers | Planned (1.0) |
@@ -583,11 +599,15 @@ KISSKI is a BMBF-funded AI service center operated by the GWDG, providing free A
 
 | Document | Description |
 |----------|-------------|
+| [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) | Production deployment guide (Docker, Portainer, Synology, reverse proxy) |
 | [ROADMAP.md](ROADMAP.md) | Development roadmap and future plans |
 | [CHANGELOG.md](CHANGELOG.md) | Version history and release notes |
 | [SECURITY.md](SECURITY.md) | Security policy and vulnerability reporting |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute (German) |
+| [TESTING.md](TESTING.md) | Test suites and test database setup |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture overview |
+| [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md) | API guide |
 | [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.0 API specification |
-| [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) | Production deployment guide (Docker, Portainer, Synology, reverse proxy) |
 | [docker-compose.image.yml](docker-compose.image.yml) | Pinned public Docker image with PostgreSQL |
 | [docker-compose.image.external-db.yml](docker-compose.image.external-db.yml) | Pinned public Docker image for an external PostgreSQL database |
 | [docs/FLUTTER_INTEGRATION.md](docs/FLUTTER_INTEGRATION.md) | Mobile app integration guide |
@@ -596,19 +616,17 @@ KISSKI is a BMBF-funded AI service center operated by the GWDG, providing free A
 
 We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide.
 
-**Current beta branch:**
-
-- `feature/guest-access-control` – source branch for the current public beta and its release tag
-- `main` – upstream stable branch; it is not changed as part of this beta release
-- `feature/<name>` – topic branches for future work
+**How development works:** Polly is developed on an internal GitLab instance. This GitHub repository holds the released state: `main` is the latest release, and every release has a tag (`v…`).
 
 Quick steps:
 
 1. Fork the repository and clone your fork
-2. Create a feature branch from the current beta branch: `git checkout -b feature/amazing-feature origin/feature/guest-access-control`
+2. Create a branch from `main`: `git checkout -b feature/amazing-feature origin/main`
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
 4. Push to your fork (`git push origin feature/amazing-feature`)
-5. Open a Pull Request against the branch agreed for the next release
+5. Open a pull request against `main`. Maintainers review it and carry it over into the next release.
+
+Questions and ideas are welcome as [issues](https://github.com/manfredsteger/polly/issues).
 
 ### Development Guidelines
 

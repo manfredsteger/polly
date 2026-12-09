@@ -279,29 +279,25 @@ describe('Feature/Component Name', () => {
 
 ### Branch-Strategie
 
-Der aktuelle öffentliche Beta-Stand wird vom freigegebenen Beta-Branch aus erstellt:
-
 | Branch | Zweck |
 |--------|-------|
-| `main` | Upstream für stabile Releases; wird nicht als Teil eines Beta-Releases geändert. |
-| `feature/guest-access-control` | Freigegebener Branch für den aktuellen Beta-Stand und dessen Release-Tag. |
-| `feature/<name>` | Dein Feature-Branch, abgezweigt vom aktuell freigegebenen Beta-Branch. |
+| `main` | Veröffentlichter Stand. Jedes Release bekommt einen Tag (`v…`). |
+| `feature/<name>` | Dein Feature-Branch, abgezweigt von `main`. |
 
 **Workflow:**
 
 ```bash
-# Aktuellen Beta-Stand holen
-git fetch origin feature/guest-access-control
-git checkout -b feature/mein-feature origin/feature/guest-access-control
+# Aktuellen Stand holen
+git fetch origin main
+git checkout -b feature/mein-feature origin/main
 
 # … arbeiten, committen …
 
 git push origin feature/mein-feature
-# PR auf GitHub gegen den für die nächste Version vereinbarten Branch öffnen
+# PR auf GitHub gegen main öffnen
 ```
 
-Maintainer entscheiden den Zielbranch und erstellen den Release-Tag erst nach
-erfolgreichen Prüfungen.
+Maintainer übernehmen den PR in die Entwicklung auf GitLab (siehe [GitHub und GitLab](#github-und-gitlab)) und erstellen den Release-Tag erst nach erfolgreichen Prüfungen.
 
 ### Vor dem Einreichen
 

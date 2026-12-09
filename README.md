@@ -1,24 +1,33 @@
 # Polly 🗳️
 
 [![Build Status](https://github.com/manfredsteger/polly/actions/workflows/ci.yml/badge.svg)](https://github.com/manfredsteger/polly/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.1.0--beta.9-blueviolet.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.0--beta.10-blueviolet.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://hub.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://hub.docker.com/r/manfredsteger/polly)
 [![Changelog](https://img.shields.io/badge/Changelog-Keep%20a%20Changelog-E05735.svg)](CHANGELOG.md)
 [![Roadmap](https://img.shields.io/badge/Roadmap-2025--2026-00B4D8.svg)](ROADMAP.md)
 
 **Open-source alternative to Doodle, Calendly, and LettuceMeet**
 
-A modern, self-hosted polling and scheduling platform for teams. Create surveys, schedule meetings, and manage event signups with ease. Multi-language support (German & English), GDPR-compliant, accessibility-tested (WCAG 2.1 AA), and fully self-hosted.
+Finding a meeting date, running a quick survey or filling sign-up slots usually means sending your participants' names and email addresses to an external cloud service. Polly does these three jobs on your own server: you create the poll, share a link, and people vote without needing an account.
+
+- 📅 **Schedule polls**: find the best date with Yes / Maybe / No voting, then add it to calendars via ICS
+- 📊 **Surveys**: text or image options, live results and a fullscreen presentation mode
+- 📋 **Sign-up lists**: slot booking with capacity limits, safe against overbooking
+- 🔗 **Share by link or QR code**: guests vote without signing up; export results as CSV or PDF
+- 🔒 **Self-hosted**: one `docker compose up`, PostgreSQL included, no cloud dependencies, GDPR-compliant, optional Keycloak SSO
+- 🌍 **German & English**, accessibility-tested (WCAG 2.1 AA), dark mode
+
+**[Docker Hub](https://hub.docker.com/r/manfredsteger/polly)** · **[Self-Hosting Guide](docs/SELF-HOSTING.md)** · **[Changelog](CHANGELOG.md)** · **[Roadmap](ROADMAP.md)**
 
 ---
 
-## ⚡ Zero-Config Quick Start (10 Minuten)
+## ⚡ Zero-Config Quick Start (10 minutes)
 
 ```bash
 # Clone & Start - No configuration needed!
-git clone --branch v0.1.0-beta.9 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 docker compose up -d
 
@@ -174,7 +183,7 @@ make complete
 
 ```bash
 # Clone the repository
-git clone --branch v0.1.0-beta.9 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 
 # Copy and customize environment
@@ -190,10 +199,10 @@ docker compose up -d
 ### Option 2: Local Development
 
 ```bash
-# Prerequisites: Node.js 22 LTS, PostgreSQL 15+
+# Prerequisites: Node.js 24 LTS, PostgreSQL 15+
 
 # Clone and install
-git clone --branch v0.1.0-beta.9 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 npm install
 
@@ -481,7 +490,7 @@ The official image is published as `manfredsteger/polly` on Docker Hub:
 docker pull manfredsteger/polly:beta
 
 # Specific version (recommended for production)
-docker pull manfredsteger/polly:0.1.0-beta.9
+docker pull manfredsteger/polly:0.1.0-beta.10
 
 # Start the pinned image with PostgreSQL (Portainer/Synology compatible)
 docker compose -f docker-compose.image.yml up -d
@@ -527,7 +536,7 @@ Connect to `/ws` for live vote updates during presentations. Events: `vote_updat
 
 ## 🗺️ Roadmap
 
-Polly is currently in **Beta Phase** (Q1 2025 – Q2 2026). Our focus areas:
+Polly is currently in **Beta**. Our focus areas:
 
 | Priority | Feature | Status |
 |----------|---------|--------|

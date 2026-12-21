@@ -83,19 +83,19 @@ interface NpmAuditOutput {
 
 // Package classification for impact area determination
 const FRONTEND_PACKAGES = new Set([
-  'react', 'react-dom', 'wouter', 'framer-motion', 'recharts',
+  'react', 'react-dom', 'wouter', 'recharts',
   '@radix-ui', '@tanstack/react-query', 'react-hook-form', 'react-day-picker',
-  'react-icons', 'react-image-gallery', 'react-resizable-panels',
+  'react-resizable-panels',
   'yet-another-react-lightbox', 'embla-carousel-react', 'input-otp',
   'cmdk', 'vaul', 'lucide-react', 'class-variance-authority', 'clsx',
-  'tailwind-merge', 'tailwindcss-animate', 'tw-animate-css', 'next-themes'
+  'tailwind-merge', 'tailwindcss-animate'
 ]);
 
 const BACKEND_PACKAGES = new Set([
   'express', 'express-session',
   '@neondatabase/serverless', 'drizzle-orm', 'connect-pg-simple',
-  'nodemailer', '@sendgrid/mail', 'bcryptjs', 'multer', 'ws',
-  'puppeteer', 'pdfkit', 'qrcode', 'canvas', 'openid-client',
+  'nodemailer', 'bcryptjs', 'multer', 'ws',
+  'puppeteer', 'qrcode', 'openid-client',
   'memorystore', 'matrix-js-sdk', 'supertest'
 ]);
 
@@ -107,7 +107,7 @@ const DEV_PACKAGES = new Set([
 ]);
 
 const SHARED_PACKAGES = new Set([
-  'zod', 'zod-validation-error', 'drizzle-zod', 'date-fns', 'nanoid',
+  'zod', 'drizzle-zod', 'date-fns', 'nanoid',
   '@hookform/resolvers'
 ]);
 

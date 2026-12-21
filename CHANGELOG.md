@@ -7,10 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.11] - 2026-12-21
+
+Maintenance release: dependencies, base image and CI brought up to date, and four security gaps closed. No new features and no database migration.
+
+### Security
+- **Voice transcription follows the AI access rules.** `POST /api/v1/ai/transcribe` accepted uploads of up to 100 MB from anyone, without login, quota or rate limit, and forwarded them to the configured AI provider. It now applies the same checks as AI poll creation (feature enabled, role or guest access allowed, hourly quota not used up) plus a limit of 10 transcriptions per minute and client. Both run before the upload is read. Only audio files up to 25 MB are accepted; larger files get `413`, other file types `400`.
+- **Bundled PostgreSQL and ClamAV are no longer published on all network interfaces.** `docker-compose.yml` bound the database port to `0.0.0.0` with the default password `polly_secret`, and ClamAV (which has no authentication) likewise. Both are now published on `127.0.0.1` only. `POSTGRES_BIND_ADDRESS` restores the old database behaviour when another host must connect.
+- **Startup warning for an unsafe `SESSION_SECRET`.** With `NODE_ENV=production`, Polly logs `[SECURITY]` when the secret is missing, shorter than 32 characters or one of the public defaults from this repository (including the zero-config Compose default). The secret is not replaced automatically, because that would sign every user out and make returning guests unrecognisable for their earlier votes.
+- **Dependency updates for known vulnerabilities.** `npm audit` went from 67 findings (2 critical, 38 high) to 9 (0 critical, 1 high). Reachable from the network before the update: denial of service in `multer` (uploads, 2.1.1 → 2.5.0) and `ws` (live voting, 8.18.3 → 8.23.4), and SMTP/header injection and address-parsing issues in `nodemailer` (7 → 10). Also updated, among others: `dompurify` 3.5.2, `sharp` 0.35.6, `nanoid` 5.1.16, `vite` 6.4.6, `undici` 7.30.5. The remaining high finding is in Zod 3 and is fixed only in Zod 4; it is recorded with a reason and an expiry date in `scripts/audit-allowlist.json`.
+- **CI now fails on vulnerable dependencies.** The audit step ran with `|| true` and could never fail. `scripts/audit-gate.mjs` fails the pipeline (GitHub and GitLab) on high or critical advisories that are not on the dated allowlist.
+
+### Changed
+- Docker image is built on Debian 13 (`node:24-trixie-slim`) instead of Debian 12, which is in LTS-only maintenance. This brings Chromium, ffmpeg 7.1 and the PostgreSQL 17 client from the current stable release. The native build toolchain and the Cairo/Pango development packages are gone, because no dependency compiles native code any more.
+- Major upgrades: `nodemailer` 10 (ships its own types, `@types/nodemailer` removed), `puppeteer` 26, `i18next` 27 with `react-i18next` 18. All other dependencies were updated within their declared version ranges.
+- Removed 15 packages that no source file imports: `@sendgrid/client`, `@sendgrid/mail`, `@usewaypoint/email-builder`, `canvas`, `framer-motion`, `i18next-http-backend`, `otplib`, `pdfkit`, `react-icons`, `react-image-gallery`, `zod-validation-error`, `next-themes`, `tw-animate-css`, `@tailwindcss/vite`, `@jridgewell/trace-mapping`. The lockfile shrinks from 1,388 to 1,122 packages.
+- Dependabot configuration added (`.github/dependabot.yml`): weekly grouped pull requests for npm, GitHub Actions and the Docker base image. Major upgrades of React, Express, Zod, Vite, Tailwind, TypeScript and Node are excluded; they are planned migrations.
+- CI: the sandboxed PDF job runs on the same Debian release as the production image; the GitLab E2E job uses the Playwright 1.66.1 image to match the updated test runner.
+
+### Fixed
+- `docker-compose.image.yml`, `docker-compose.image.external-db.yml` and `docs/SELF-HOSTING.md` still pointed at 0.1.0-beta.9 and now reference this release.
+- Version History table lists 0.1.0-beta.10.
+
+### Deployment notes
+- **If something outside the Docker host connects to the bundled PostgreSQL** (backup job, BI tool, a second server): set `POSTGRES_BIND_ADDRESS=0.0.0.0` in `.env` and choose a strong `POSTGRES_PASSWORD`. Connections from the host itself (`localhost:5432`) and from the app container keep working unchanged.
+- **If the log shows `[SECURITY] SESSION_SECRET …`:** set `SESSION_SECRET` in `.env` (`openssl rand -base64 32`) and restart. Users sign in again once; guests are treated as new devices for votes cast before the change.
+- Voice recordings above 25 MB are rejected. Dictated poll descriptions are far below that.
+- Rebuild or pull the image to get the Debian 13 base; no manual step is needed.
+
 ### Documentation
 - README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
 - CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).
-- DOCKERHUB: version examples updated to 0.1.0-beta.10.
+- DOCKERHUB: version examples updated.
 - RELEASING: checklist reminds to update version strings in README and DOCKERHUB.
 
 ## [0.1.0-beta.10] - 2026-11-09
@@ -277,6 +305,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.0-beta.11 | 2026-12-21 | Maintenance: dependency and base-image updates, transcription access rules, localhost-only database port, CI audit gate |
+| 0.1.0-beta.10 | 2026-11-09 | Test mode off by default, hardened PDF export, private vote data, isolated test database |
 | 0.1.0-beta.9 | 2026-08-25 | Generic OIDC / Authentik support via configurable issuer URL |
 | 0.1.0-beta.8 | 2026-08-25 | Self-hosted upgrade fixes: startup migrations + uploads volume permissions |
 | 0.1.0-beta.7 | 2026-08-24 | Changelog history correction (supersedes beta.6) |
@@ -288,7 +318,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...HEAD
+[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...HEAD
+[0.1.0-beta.11]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...v0.1.0-beta.11
 [0.1.0-beta.10]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.9...v0.1.0-beta.10
 [0.1.0-beta.9]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.8...v0.1.0-beta.9
 [0.1.0-beta.8]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.7...v0.1.0-beta.8

@@ -5,7 +5,7 @@
 <div align="center">
 
 [![Build Status](https://github.com/manfredsteger/polly/actions/workflows/ci.yml/badge.svg)](https://github.com/manfredsteger/polly/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.1.0--beta.10-blueviolet.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.0--beta.11-blueviolet.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg)](https://www.typescriptlang.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://hub.docker.com/r/manfredsteger/polly)
@@ -33,7 +33,7 @@ Finding a meeting date, running a quick survey or filling sign-up slots usually 
 
 ```bash
 # Clone & Start - No configuration needed!
-git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.11 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 docker compose up -d
 
@@ -189,7 +189,7 @@ make complete
 
 ```bash
 # Clone the repository
-git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.11 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 
 # Copy and customize environment
@@ -208,7 +208,7 @@ docker compose up -d
 # Prerequisites: Node.js 24 LTS, PostgreSQL 15+
 
 # Clone and install
-git clone --branch v0.1.0-beta.10 --depth 1 https://github.com/manfredsteger/polly.git
+git clone --branch v0.1.0-beta.11 --depth 1 https://github.com/manfredsteger/polly.git
 cd polly
 npm install
 
@@ -324,6 +324,7 @@ These values can also be edited from the Admin Panel after first start. When set
 | `POSTGRES_USER` | Bundled PostgreSQL user (docker-compose only) | `polly` |
 | `POSTGRES_PASSWORD` | Bundled PostgreSQL password (docker-compose only) | `polly_secret` |
 | `POSTGRES_DB` | Bundled PostgreSQL database (docker-compose only) | `polly` |
+| `POSTGRES_BIND_ADDRESS` | Host interface the bundled PostgreSQL port is published on. Use `0.0.0.0` only if another host must connect, and set a strong `POSTGRES_PASSWORD` first | `127.0.0.1` |
 
 These values create a missing admin only; they never overwrite an existing
 account on restart. Database-backed tests require a separately initialized test
@@ -506,7 +507,7 @@ The official image is published as `manfredsteger/polly` on Docker Hub:
 docker pull manfredsteger/polly:beta
 
 # Specific version (recommended for production)
-docker pull manfredsteger/polly:0.1.0-beta.10
+docker pull manfredsteger/polly:0.1.0-beta.11
 
 # Start the pinned image with PostgreSQL (Portainer/Synology compatible)
 docker compose -f docker-compose.image.yml up -d

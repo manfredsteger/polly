@@ -1147,7 +1147,11 @@ paths:
     post:
       tags: [AI]
       summary: Audio-Transkription
-      description: Transkribiert eine Audio-Datei in Text mittels Whisper. Erfordert serverseitige AI_API_KEY Konfiguration.
+      description: >-
+        Transkribiert eine Audio-Datei in Text mittels Whisper. Erfordert serverseitige AI_API_KEY Konfiguration.
+        Es gelten dieselben Zugriffsregeln wie für die KI-Umfrageerstellung (KI aktiviert, Rolle bzw. Gastzugang erlaubt,
+        Stundenkontingent nicht aufgebraucht), zusätzlich höchstens 10 Transkriptionen pro Minute und Client.
+        Erlaubt sind Audiodateien bis 25 MB.
       requestBody:
         required: true
         content:
@@ -1177,6 +1181,16 @@ paths:
                   language:
                     type: string
                     description: Erkannte Sprache (z.B. de, en)
+        '400':
+          description: Keine Audiodatei oder kein Audioformat
+        '413':
+          description: Audiodatei größer als 25 MB
+        '429':
+          description: KI deaktiviert, für die Rolle nicht erlaubt, Kontingent aufgebraucht oder zu viele Transkriptionen pro Minute
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           description: AI-Service nicht verfügbar (API-Key nicht konfiguriert)
           content:

@@ -2,13 +2,16 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Express } from 'express';
+import express, { type Express } from 'express';
 import { createTestApp } from '../testApp';
 import { storage } from '../../storage';
 import { db } from '../../db';
 import { aiUsageLogs } from '@shared/schema';
 import { and, gte, inArray } from 'drizzle-orm';
 import { saveAiSettings } from '../../services/aiService';
+import { apiRateLimiter } from '../../services/apiRateLimiterService';
+import aiRouter, { MAX_AUDIO_UPLOAD_BYTES, TRANSCRIBE_RATE_LIMIT } from '../../routes/ai';
+import { errorHandler } from '../../lib/errorHandler';
 import { loginAdminAgent, createLoggedInUser, type TestAgent, type CreatedTestUser } from '../fixtures/users';
 
 export const testMeta = {
@@ -515,6 +518,9 @@ describe('AI routes against a local OpenAI-compatible stub', () => {
 
   describe('POST /api/v1/ai/transcribe', () => {
     const wav = Buffer.alloc(2048, 1);
+    const audio = { filename: 'a.wav', contentType: 'audio/wav' };
+
+    beforeEach(() => apiRateLimiter.clearAll('ai-transcribe'));
 
     it('requires an audio file', async () => {
       const res = await request(app).post('/api/v1/ai/transcribe');
@@ -561,6 +567,66 @@ describe('AI routes against a local OpenAI-compatible stub', () => {
       } finally {
         process.env.AI_API_KEY = PRIMARY_KEY;
       }
+    });
+
+    it('refuses guests when guest access is disabled, before reading the upload or calling the provider', async () => {
+      await saveAiSettings(baseSettings({ guestLimits: { enabled: false, requestsPerHour: 0 } }));
+      const res = await request(app).post('/api/v1/ai/transcribe').set('x-session-id', guestSession()).attach('audio', wav, audio);
+      expect(res.status).toBe(429);
+      expect(res.body.reason).toBe('GUEST_NOT_ALLOWED');
+      expect(stub.transcriptionAuthHeaders).toHaveLength(0);
+
+      // Signed-in users keep working under the same settings.
+      stub.transcriptionReplies.push({ status: 200, body: { text: 'Hallo' } });
+      const signedIn = await regularUser.agent.post('/api/v1/ai/transcribe').attach('audio', wav, audio);
+      expect(signedIn.status).toBe(200);
+      expect(signedIn.body.text).toBe('Hallo');
+    });
+
+    it('refuses everyone while AI is disabled', async () => {
+      await saveAiSettings(baseSettings({ enabled: false }));
+      const res = await regularUser.agent.post('/api/v1/ai/transcribe').attach('audio', wav, audio);
+      expect(res.status).toBe(429);
+      expect(res.body.reason).toBe('AI_DISABLED');
+      expect(stub.transcriptionAuthHeaders).toHaveLength(0);
+    });
+
+    it('rejects uploads that are not audio', async () => {
+      const res = await request(app).post('/api/v1/ai/transcribe').attach('audio', wav, { filename: 'a.png', contentType: 'image/png' });
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(stub.transcriptionAuthHeaders).toHaveLength(0);
+    });
+
+    it('accepts audio-only WebM that the browser labels as video/webm', async () => {
+      stub.transcriptionReplies.push({ status: 200, body: { text: 'Hallo' } });
+      const res = await request(app).post('/api/v1/ai/transcribe').attach('audio', wav, { filename: 'recording.webm', contentType: 'video/webm' });
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects recordings above the size limit with 413', async () => {
+      const res = await request(app).post('/api/v1/ai/transcribe').attach('audio', Buffer.alloc(MAX_AUDIO_UPLOAD_BYTES + 1), audio);
+      expect(res.status).toBe(413);
+      expect(res.body.success).toBe(false);
+      expect(stub.transcriptionAuthHeaders).toHaveLength(0);
+    });
+
+    it('limits how often one client may transcribe', async () => {
+      // The shared test app flags every request as test mode, which skips API rate limits.
+      // Mount the router the way production does, without that flag.
+      const liveApp = express();
+      liveApp.use('/api/v1/ai', aiRouter);
+      liveApp.use(errorHandler);
+
+      const tiny = Buffer.alloc(10);
+      for (let i = 0; i < TRANSCRIBE_RATE_LIMIT.maxRequests; i++) {
+        expect((await request(liveApp).post('/api/v1/ai/transcribe').attach('audio', tiny, audio)).status).toBe(200);
+      }
+      const blocked = await request(liveApp).post('/api/v1/ai/transcribe').attach('audio', tiny, audio);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.code).toBe('RATE_LIMIT_EXCEEDED');
+      expect(blocked.headers['retry-after']).toBeDefined();
+      expect(stub.transcriptionAuthHeaders).toHaveLength(0);
     });
   });
 });

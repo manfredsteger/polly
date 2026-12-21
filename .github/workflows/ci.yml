@@ -106,7 +106,7 @@ jobs:
     # This isolated test container permits Chromium's user-namespace setup.
     # The relaxed outer profiles do not affect the application's production container.
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined
     services:
       postgres:
@@ -272,11 +272,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run npm audit
-        run: npm audit --audit-level=high || true
-
-      - name: Check for known vulnerabilities
-        run: npx better-npm-audit audit || true
+      # Fails on high or critical advisories that are not accepted, with a reason and
+      # an expiry date, in scripts/audit-allowlist.json. Needs only the lockfile.
+      - name: Dependency audit gate
+        run: node scripts/audit-gate.mjs

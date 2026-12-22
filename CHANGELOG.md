@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Changing the e-mail address of an account now confirms the new address.** The confirmation link was sent to the account's current address instead of the new one, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. A signed-in user could therefore make any address that was not yet registered the address of their account without having access to it. Polly ties votes and sign-ups to the address: the polls in which that address had voted then appeared under "My polls" of the account, the chosen dates in its calendar feed, and the account could vote under the address, and the owner of the address was told to sign in when voting or creating a poll with it. The link now goes to the new address only. Address changes that were confirmed in the past can be listed in the database: `SELECT user_id, new_email, used_at FROM email_change_tokens WHERE used_at IS NOT NULL ORDER BY used_at;`
+
 ### Documentation
 - README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
 - CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).

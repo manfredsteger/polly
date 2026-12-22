@@ -760,6 +760,10 @@ docker inspect --format='{{.State.Health.Status}}' polly-app
 
 Configure your monitoring stack to scrape the health endpoint.
 
+### Request Log
+
+Polly writes one line per API request to the container log (method, path, status code, duration), for example `GET /api/v1/polls/admin/:token 200 in 12ms`. The path is written as the pattern of its route, so the line holds no token of a poll, an edit link or an e-mail confirmation, and nothing of the answer. Versions up to 0.1.0-beta.10 wrote the path as it came and the start of the answer: see the release notes of 0.1.0-beta.11 before you keep or forward older logs.
+
 ---
 
 ## Troubleshooting

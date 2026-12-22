@@ -42,11 +42,11 @@ git push origin <branch>
 
 # 4. Tag auf dem gemergten main-Commit setzen und nach GitHub pushen → Pipeline startet
 git fetch origin && git switch main && git merge --ff-only origin/main
-git tag -a v0.1.0-beta.10 -m "Beta Release 0.1.0-beta.10"
-git push origin v0.1.0-beta.10
+git tag -a v0.1.0-beta.11 -m "Beta Release 0.1.0-beta.11"
+git push origin v0.1.0-beta.11
 
 # 5. GitLab nachziehen, damit beide main und das Tag gleich haben (der GitLab-MR gilt danach als gemergt)
-git push gitlab main v0.1.0-beta.10
+git push gitlab main v0.1.0-beta.11
 ```
 
 ### Was die Pipeline macht

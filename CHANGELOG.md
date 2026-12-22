@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.11] - 2026-12-22
+
+Security release: two fixes for every version from 0.1.0-beta.1 to 0.1.0-beta.10. Updating is recommended. No new features and no database migration.
+
 ### Security
 - **Changing the e-mail address of an account now confirms the new address.** The confirmation link was sent to the account's current address instead of the new one, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. A signed-in user could therefore make any address that was not yet registered the address of their account without having access to it. Polly ties votes and sign-ups to the address: the polls in which that address had voted then appeared under "My polls" of the account, the chosen dates in its calendar feed, and the account could vote under the address, and the owner of the address was told to sign in when voting or creating a poll with it. The link now goes to the new address only. Address changes that were confirmed in the past can be listed in the database: `SELECT user_id, new_email, used_at FROM email_change_tokens WHERE used_at IS NOT NULL ORDER BY used_at;`
 - **The vote lookup by e-mail address no longer returns votes.** `POST /api/v1/polls/:token/votes-by-email`, which the voting page calls to see whether an address has already been used, answered with the votes of any address it was asked about: the chosen options, the name and the comment. Anyone who had the link of a poll and knew an address could read them, also in a poll whose results are visible to the organiser only, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. The route now answers `{ "hasVoted": true }` or `{ "hasVoted": false }` and nothing else. On a sign-up list, a guest whose address already holds sign-ups is pointed to the private link instead of seeing those sign-ups loaded into the form. Changing or withdrawing a vote was not affected: that has required the account or the private link since 0.1.0-beta.10.
@@ -14,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 - README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
 - CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).
-- DOCKERHUB: version examples updated to 0.1.0-beta.10.
+- DOCKERHUB: version examples updated.
+- `docker-compose.image.yml`, `docker-compose.image.external-db.yml` and `docs/SELF-HOSTING.md` still pointed at 0.1.0-beta.9 and now reference this release.
 - RELEASING: checklist reminds to update version strings in README and DOCKERHUB.
 
 ## [0.1.0-beta.10] - 2026-11-09
@@ -281,6 +286,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.0-beta.11 | 2026-12-22 | Security release: e-mail change confirms the new address, vote lookup by address returns no votes |
+| 0.1.0-beta.10 | 2026-11-09 | Security hardening: test mode off by default, PDF export escaping, vote ownership |
 | 0.1.0-beta.9 | 2026-08-25 | Generic OIDC / Authentik support via configurable issuer URL |
 | 0.1.0-beta.8 | 2026-08-25 | Self-hosted upgrade fixes: startup migrations + uploads volume permissions |
 | 0.1.0-beta.7 | 2026-08-24 | Changelog history correction (supersedes beta.6) |
@@ -292,7 +299,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...HEAD
+[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...HEAD
+[0.1.0-beta.11]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...v0.1.0-beta.11
 [0.1.0-beta.10]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.9...v0.1.0-beta.10
 [0.1.0-beta.9]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.8...v0.1.0-beta.9
 [0.1.0-beta.8]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.7...v0.1.0-beta.8

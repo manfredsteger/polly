@@ -55,7 +55,7 @@ Polly implements the following security measures:
 3. **Keep dependencies updated** regularly
 4. **Restrict database access** to application server only — the bundled PostgreSQL and ClamAV containers are published on `127.0.0.1` only; leave `POSTGRES_BIND_ADDRESS` unset unless another host must reach the database, and set a strong `POSTGRES_PASSWORD` first
 5. **Configure firewall rules** appropriately
-6. **Enable audit logging** for compliance requirements
+6. **Keep the container log** if you need a record of access — Polly has no audit log and no setting for one. It writes one line per API request to its standard output (method, path, status code, duration). The path is written as the pattern of its route, for example `/api/v1/polls/admin/:token`: the line holds neither the token of a poll or of an edit link nor anything of the answer. Collect and retain that log with the tooling of your platform
 7. **Protect AI API keys** — Use environment variables, never commit keys to source control
 8. **Monitor AI usage** — Check admin panel for unusual AI request patterns
 9. **Never enable test mode in production** — Do not set `ENABLE_TEST_MODE` or `TEST_MODE_SECRET`. Existing installations that set `TEST_MODE_SECRET` (e.g. from an older `docker-compose.yml`) should remove both variables. If test mode is active with `NODE_ENV=production`, Polly logs `[SECURITY] Test mode is enabled` at startup

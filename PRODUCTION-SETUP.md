@@ -280,7 +280,7 @@ spec:
 1. **Container-Signierung**: Images vor Deployment signieren und verifizieren
 2. **Netzwerk-Policies**: Nur notwendige Verbindungen erlauben (DB, SMTP)
 3. **Secrets Management**: Vault oder Kubernetes Secrets verwenden
-4. **Audit Logging**: Alle API-Zugriffe protokollieren
+4. **Zugriffsprotokoll**: Polly hat kein eigenes Audit-Log und keine Einstellung dafür. Es schreibt je API-Anfrage eine Zeile in die Standardausgabe des Containers (Methode, Pfad, Statuscode, Dauer). Der Pfad steht dort als Muster der Route, etwa `/api/v1/polls/admin/:token`: Die Zeile enthält weder das Token einer Umfrage oder eines Bearbeitungslinks noch etwas aus der Antwort. Diese Ausgabe mit den Mitteln des Clusters sammeln und aufbewahren
 5. **Read-Only Filesystem**: Container mit ReadOnlyRootFilesystem betreiben
 6. **ClamAV**: Virenscanner für Datei-Uploads aktivieren
 7. **Kein Testmodus**: `ENABLE_TEST_MODE` und `TEST_MODE_SECRET` nicht setzen

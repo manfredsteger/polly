@@ -121,7 +121,7 @@ class LiveVotingService {
         if (inactiveMs > INACTIVITY_TIMEOUT_MS) {
           room.liveVoters.delete(sessionId);
           hasChanges = true;
-          console.log(`[LiveVoting] Removed inactive voter ${voter.name} from poll ${pollToken} (inactive for ${Math.round(inactiveMs / 1000)}s)`);
+          console.log(`[LiveVoting] Removed an inactive voter (inactive for ${Math.round(inactiveMs / 1000)}s)`);
         }
       });
       
@@ -181,7 +181,7 @@ class LiveVotingService {
         ws.send(JSON.stringify({ type: 'pong' }));
         break;
       default:
-        console.warn('[LiveVoting] Unknown message type:', message.type);
+        console.warn('[LiveVoting] Unknown message type');
     }
   }
 
@@ -236,7 +236,7 @@ class LiveVotingService {
       viewerCount: room.viewers.size,
     }));
 
-    console.log(`[LiveVoting] ${voterName || 'Anonymous'} joined poll ${pollToken} (presenter: ${isPresenter})`);
+    console.log(`[LiveVoting] A ${isPresenter ? 'presenter' : 'voter'} joined a poll`);
   }
 
   private handleLeavePoll(ws: WebSocket) {
@@ -313,7 +313,7 @@ class LiveVotingService {
       liveVotes: this.getLiveVotes(pollToken),
     });
 
-    console.log(`[LiveVoting] Vote submitted by ${message.voterName} in poll ${pollToken}`);
+    console.log('[LiveVoting] A vote was submitted');
   }
 
   private async handleStartPresenting(ws: WebSocket, message: { pollToken: string; adminToken?: string }) {
@@ -444,7 +444,7 @@ class LiveVotingService {
       type: 'slot_update',
       slotUpdates,
     });
-    console.log(`[LiveVoting] Slot update broadcasted for poll ${pollToken}:`, slotUpdates);
+    console.log('[LiveVoting] Slot update broadcasted');
   }
 
   getStats() {

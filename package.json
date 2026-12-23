@@ -97,7 +97,7 @@
     "react-hook-form": "^7.55.0",
     "react-i18next": "^18.0.4",
     "react-markdown": "^10.1.0",
-    "react-resizable-panels": "^2.1.7",
+    "react-resizable-panels": "^4.27.5",
     "recharts": "^2.15.2",
     "sharp": "^0.35.3",
     "supertest": "^7.1.4",

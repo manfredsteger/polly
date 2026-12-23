@@ -767,8 +767,12 @@ router.post('/request-email-change', requireAuth, async (req, res) => {
     const baseUrl = getBaseUrl();
     const confirmLink = `${baseUrl}/email-bestaetigen/${emailChangeToken.token}`;
 
-    // Send confirmation email to new address
-    await emailService.sendEmailChangeConfirmation(newEmail, user.email, confirmLink, getRequestLanguage(req));
+    // The link goes to the new address, in the spelling the token stores: only
+    // someone who reads mail there can confirm it.
+    await emailService.sendEmailChangeConfirmation(
+      { currentEmail: user.email, newEmail: emailChangeToken.newEmail, confirmLink },
+      getRequestLanguage(req)
+    );
 
     res.json({ success: true, message: 'Bestätigungs-E-Mail wurde gesendet' });
   } catch (error) {

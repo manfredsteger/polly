@@ -223,7 +223,7 @@ describe('Email HTML Escaping Security Tests', () => {
         () => emailService.sendPollCreationEmails('a@b.com', 'T', 'https://e.com/p', 'https://e.com/a', 'schedule'),
         () => emailService.sendVotingConfirmationEmail('a@b.com', 'N', 'T', 'survey', 'https://e.com/p', 'https://e.com/r'),
         () => emailService.sendPasswordResetEmail('a@b.com', 'https://e.com/r'),
-        () => emailService.sendEmailChangeConfirmation('a@b.com', 'b@c.com', 'https://e.com/c'),
+        () => emailService.sendEmailChangeConfirmation({ currentEmail: 'a@b.com', newEmail: 'b@c.com', confirmLink: 'https://e.com/c' }),
         () => emailService.sendPasswordChangedEmail('a@b.com'),
         () => emailService.sendWelcomeEmail('a@b.com', 'N', 'https://e.com/v'),
       ];

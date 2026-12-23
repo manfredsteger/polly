@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0-beta.11] - 2026-12-21
+## [0.1.0-beta.11] - 2026-12-23
 
-Maintenance release: dependencies, base image and CI brought up to date, and four security gaps closed. No new features and no database migration.
+Security and maintenance release: two fixes for every version from 0.1.0-beta.1 to 0.1.0-beta.10, four further security gaps closed, and dependencies, base image and CI brought up to date. Updating is recommended. No new features and no database migration.
 
 ### Security
+- **Changing the e-mail address of an account now confirms the new address.** The confirmation link was sent to the account's current address instead of the new one, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. A signed-in user could therefore make any address that was not yet registered the address of their account without having access to it. Polly ties votes and sign-ups to the address: the polls in which that address had voted then appeared under "My polls" of the account, the chosen dates in its calendar feed, and the account could vote under the address, and the owner of the address was told to sign in when voting or creating a poll with it. The link now goes to the new address only. Address changes that were confirmed in the past can be listed in the database: `SELECT user_id, new_email, used_at FROM email_change_tokens WHERE used_at IS NOT NULL ORDER BY used_at;`
+- **The vote lookup by e-mail address no longer returns votes.** `POST /api/v1/polls/:token/votes-by-email`, which the voting page calls to see whether an address has already been used, answered with the votes of any address it was asked about: the chosen options, the name and the comment. Anyone who had the link of a poll and knew an address could read them, also in a poll whose results are visible to the organiser only, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. The route now answers `{ "hasVoted": true }` or `{ "hasVoted": false }` and nothing else. On a sign-up list, a guest whose address already holds sign-ups is pointed to the private link instead of seeing those sign-ups loaded into the form. Changing or withdrawing a vote was not affected: that has required the account or the private link since 0.1.0-beta.10.
 - **Voice transcription follows the AI access rules.** `POST /api/v1/ai/transcribe` accepted uploads of up to 100 MB from anyone, without login, quota or rate limit, and forwarded them to the configured AI provider. It now applies the same checks as AI poll creation (feature enabled, role or guest access allowed, hourly quota not used up) plus a limit of 10 transcriptions per minute and client. Both run before the upload is read. Only audio files up to 25 MB are accepted; larger files get `413`, other file types `400`.
 - **Bundled PostgreSQL and ClamAV are no longer published on all network interfaces.** `docker-compose.yml` bound the database port to `0.0.0.0` with the default password `polly_secret`, and ClamAV (which has no authentication) likewise. Both are now published on `127.0.0.1` only. `POSTGRES_BIND_ADDRESS` restores the old database behaviour when another host must connect.
 - **Startup warning for an unsafe `SESSION_SECRET`.** With `NODE_ENV=production`, Polly logs `[SECURITY]` when the secret is missing, shorter than 32 characters or one of the public defaults from this repository (including the zero-config Compose default). The secret is not replaced automatically, because that would sign every user out and make returning guests unrecognisable for their earlier votes.
@@ -305,8 +307,8 @@ Maintenance release: dependencies, base image and CI brought up to date, and fou
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 0.1.0-beta.11 | 2026-12-21 | Maintenance: dependency and base-image updates, transcription access rules, localhost-only database port, CI audit gate |
-| 0.1.0-beta.10 | 2026-11-09 | Test mode off by default, hardened PDF export, private vote data, isolated test database |
+| 0.1.0-beta.11 | 2026-12-23 | Security and maintenance: e-mail change confirms the new address, vote lookup returns no votes, transcription access rules, localhost-only database port, dependency and base-image updates |
+| 0.1.0-beta.10 | 2026-11-09 | Security hardening: test mode off by default, PDF export escaping, vote ownership |
 | 0.1.0-beta.9 | 2026-08-25 | Generic OIDC / Authentik support via configurable issuer URL |
 | 0.1.0-beta.8 | 2026-08-25 | Self-hosted upgrade fixes: startup migrations + uploads volume permissions |
 | 0.1.0-beta.7 | 2026-08-24 | Changelog history correction (supersedes beta.6) |

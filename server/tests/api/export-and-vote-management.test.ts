@@ -285,12 +285,11 @@ describe('Exports and vote management', () => {
       expect(missing.status).toBe(400);
 
       const none = await request(app).post(`/api/v1/polls/${schedule.publicToken}/votes-by-email`).send({ email: 'nobody@guest.example' });
-      expect(none.body).toEqual({ hasVoted: false, votes: [] });
+      expect(none.body).toEqual({ hasVoted: false });
 
       const found = await request(app).post(`/api/v1/polls/${schedule.publicToken}/votes-by-email`).send({ email: `  ${voterUser.email.toUpperCase()} ` });
-      expect(found.body.hasVoted).toBe(true);
-      expect(found.body.votes[0]).toMatchObject({ optionId: optionIds[1], response: 'yes' });
-      expect(found.body.votes[0]).not.toHaveProperty('voterEditToken');
+      // Only the fact, nothing of the vote: an address is not a proof of ownership.
+      expect(found.body).toEqual({ hasVoted: true });
 
       expect((await request(app).post('/api/v1/polls/unknown/votes-by-email').send({ email: 'a@b.c' })).status).toBe(404);
     });

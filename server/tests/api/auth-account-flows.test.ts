@@ -188,8 +188,11 @@ describe('Auth account flows', () => {
       expect((await post({ newEmail: other.email, password: user.password })).body.error).toContain('bereits verwendet');
 
       expect((await post({ newEmail: target.toUpperCase(), password: user.password })).body.success).toBe(true);
-      expect(confirm).toHaveBeenCalledWith(target.toUpperCase(), user.email, expect.stringContaining('/email-bestaetigen/'), undefined);
-      const token = confirm.mock.calls[0][2].split('/').pop()!;
+      expect(confirm).toHaveBeenCalledWith(
+        { currentEmail: user.email, newEmail: target, confirmLink: expect.stringContaining('/email-bestaetigen/') },
+        undefined
+      );
+      const token = confirm.mock.calls[0][0].confirmLink.split('/').pop()!;
 
       expect((await request(app).post('/api/v1/auth/confirm-email-change').send({})).status).toBe(400);
       expect((await request(app).post('/api/v1/auth/confirm-email-change').send({ token: 'nope' })).status).toBe(400);

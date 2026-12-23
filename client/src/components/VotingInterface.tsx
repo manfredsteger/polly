@@ -312,7 +312,7 @@ export function VotingInterface({ poll, isAdminAccess = false }: VotingInterface
           const voteResponse = await apiRequest("POST", `/api/v1/polls/${poll.publicToken}/votes-by-email`, { email: email.trim() });
           const voteResult = await voteResponse.json();
 
-          if (voteResult.hasVoted && voteResult.votes.length > 0) {
+          if (voteResult.hasVoted) {
             if (!poll.allowVoteEdit && poll.type !== 'organization') {
               setAlreadyVotedWithEmail(email.trim());
               setDuplicateEmailError(null);
@@ -322,30 +322,12 @@ export function VotingInterface({ poll, isAdminAccess = false }: VotingInterface
             setAlreadyVotedWithEmail(null);
 
             if (poll.type === 'organization') {
-              const existingBookings: SlotBookingInfo[] = voteResult.votes
-                .filter((v: any) => v.response === 'yes')
-                .map((v: any) => ({
-                  optionId: v.optionId,
-                  comment: v.comment || undefined
-                }));
-              if (existingBookings.length > 0) {
-                setOrgaBookings(prev => {
-                  const merged = [...existingBookings];
-                  for (const booking of prev) {
-                    if (!merged.some(b => b.optionId === booking.optionId)) {
-                      merged.push(booking);
-                    }
-                  }
-                  return merged;
-                });
-                if (voteResult.votes[0].voterName && !voterName) {
-                  setVoterName(voteResult.votes[0].voterName);
-                }
-                toast({
-                  title: t('votingInterface.existingBookingsFound'),
-                  description: t('votingInterface.existingBookingsDescription'),
-                });
-              }
+              // The server changes a sign-up for its owner only: a signed-in
+              // person, or a guest with the private link from the confirmation
+              // e-mail. The address alone shows and changes nothing, so the
+              // person is told that the address is in use and can have the
+              // link sent again.
+              setDuplicateEmailError(email.trim());
             }
           } else {
             setAlreadyVotedWithEmail(null);

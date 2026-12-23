@@ -722,11 +722,16 @@ Bestätigungs-E-Mail erneut senden.
 
 ### `POST /api/v1/polls/:token/votes-by-email`
 
-Stimmen per E-Mail-Adresse suchen.
+Prüft, ob mit einer E-Mail-Adresse in dieser Umfrage bereits abgestimmt wurde. Die Antwort nennt nur diese Tatsache, nie die Stimmen, den Namen oder den Kommentar: Wer eine Adresse kennt, hat damit nicht belegt, dass die Stimmen die eigenen sind.
 
 **Request Body:**
 ```json
 { "email": "max@example.com" }
+```
+
+**Response (200 OK):**
+```json
+{ "hasVoted": true }
 ```
 
 ---

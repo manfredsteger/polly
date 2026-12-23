@@ -501,13 +501,26 @@ export class EmailService {
     }
   }
 
-  async sendEmailChangeConfirmation(oldEmail: string, newEmail: string, confirmLink: string, languageHint?: EmailLanguage): Promise<void> {
+  /**
+   * Sends the link that confirms a change of an account's e-mail address. It
+   * goes to the new address and nowhere else: whoever opens it proves that they
+   * read mail there. Sent to the current address, the link would let an account
+   * take an address its owner never confirmed.
+   *
+   * The two addresses are named, not positional. Two strings in a row can be
+   * swapped at the call without the compiler noticing, and that is how the link
+   * went to the wrong address from beta.1 to beta.10.
+   */
+  async sendEmailChangeConfirmation(
+    { currentEmail, newEmail, confirmLink }: { currentEmail: string; newEmail: string; confirmLink: string },
+    languageHint?: EmailLanguage
+  ): Promise<void> {
     try {
       // Only one of the two addresses belongs to an account yet; whichever does
       // decides the language.
-      const lang = await resolveEmailLanguage([newEmail, oldEmail], languageHint);
+      const lang = await resolveEmailLanguage([newEmail, currentEmail], languageHint);
       const rendered = await this.renderTemplate('email_change', {
-        oldEmail,
+        oldEmail: currentEmail,
         newEmail,
         confirmLink: validateEmailUrl(confirmLink),
       }, lang);

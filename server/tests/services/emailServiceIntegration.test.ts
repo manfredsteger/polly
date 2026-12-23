@@ -254,11 +254,18 @@ describe('EmailService Integration — Template System', () => {
     });
 
     it('sendEmailChangeConfirmation has all required headers', async () => {
-      await emailService.sendEmailChangeConfirmation(
-        'old@test.com', 'new@test.com', 'https://polly.example.com/confirm/abc'
-      );
+      await emailService.sendEmailChangeConfirmation({
+        currentEmail: 'old@test.com', newEmail: 'new@test.com', confirmLink: 'https://polly.example.com/confirm/abc',
+      });
       expect(mockSendMail).toHaveBeenCalledTimes(1);
       assertRequiredHeaders(lastMailOptions);
+    });
+
+    it('sendEmailChangeConfirmation sends the link to the new address, not the old one', async () => {
+      await emailService.sendEmailChangeConfirmation({
+        currentEmail: 'old@test.com', newEmail: 'new@test.com', confirmLink: 'https://polly.example.com/confirm/abc',
+      });
+      expect(lastMailOptions.to).toBe('new@test.com');
     });
 
     it('sendPasswordChangedEmail has all required headers', async () => {
@@ -335,7 +342,7 @@ describe('EmailService Integration — Template System', () => {
         { name: 'vote_confirmation', fn: () => emailService.sendVotingConfirmationEmail('a@b.com', 'N', 'T', 'survey', 'https://e.com/p', 'https://e.com/r') },
         { name: 'reminder', fn: () => emailService.sendReminderEmail('a@b.com', 'S', 'T', 'https://e.com/p') },
         { name: 'password_reset', fn: () => emailService.sendPasswordResetEmail('a@b.com', 'https://e.com/r') },
-        { name: 'email_change', fn: () => emailService.sendEmailChangeConfirmation('a@b.com', 'b@c.com', 'https://e.com/c') },
+        { name: 'email_change', fn: () => emailService.sendEmailChangeConfirmation({ currentEmail: 'a@b.com', newEmail: 'b@c.com', confirmLink: 'https://e.com/c' }) },
         { name: 'password_changed', fn: () => emailService.sendPasswordChangedEmail('a@b.com') },
         { name: 'welcome', fn: () => emailService.sendWelcomeEmail('a@b.com', 'N', 'https://e.com/v') },
         { name: 'pre_rendered', fn: () => emailService.sendPreRenderedEmail('a@b.com', 'S', '<p>H</p>', 'T') },
@@ -424,9 +431,9 @@ describe('EmailService Integration — Template System', () => {
     });
 
     it('sendEmailChangeConfirmation calls renderEmail with email_change', async () => {
-      await emailService.sendEmailChangeConfirmation(
-        'old@test.com', 'new@test.com', 'https://polly.example.com/confirm/abc'
-      );
+      await emailService.sendEmailChangeConfirmation({
+        currentEmail: 'old@test.com', newEmail: 'new@test.com', confirmLink: 'https://polly.example.com/confirm/abc',
+      });
       expect(renderEmailSpy).toHaveBeenCalledWith('email_change', expect.objectContaining({
         confirmLink: 'https://polly.example.com/confirm/abc',
       }), 'de');
@@ -509,7 +516,7 @@ describe('EmailService Integration — Template System', () => {
         { name: 'poll_created', fn: () => emailService.sendPollCreationEmails('a@b.com', 'T', 'https://e.com/p', 'https://e.com/a', 'schedule') },
         { name: 'vote_confirmation', fn: () => emailService.sendVotingConfirmationEmail('a@b.com', 'N', 'T', 'survey', 'https://e.com/p', 'https://e.com/r') },
         { name: 'password_reset', fn: () => emailService.sendPasswordResetEmail('a@b.com', 'https://e.com/r') },
-        { name: 'email_change', fn: () => emailService.sendEmailChangeConfirmation('a@b.com', 'b@c.com', 'https://e.com/c') },
+        { name: 'email_change', fn: () => emailService.sendEmailChangeConfirmation({ currentEmail: 'a@b.com', newEmail: 'b@c.com', confirmLink: 'https://e.com/c' }) },
         { name: 'password_changed', fn: () => emailService.sendPasswordChangedEmail('a@b.com') },
         { name: 'welcome', fn: () => emailService.sendWelcomeEmail('a@b.com', 'N', 'https://e.com/v') },
       ];
@@ -544,7 +551,7 @@ describe('EmailService Integration — Template System', () => {
     });
 
     it('email change confirm link is passed as absolute URL', async () => {
-      await emailService.sendEmailChangeConfirmation('a@b.com', 'b@c.com', 'https://polly.example.com/confirm/abc');
+      await emailService.sendEmailChangeConfirmation({ currentEmail: 'a@b.com', newEmail: 'b@c.com', confirmLink: 'https://polly.example.com/confirm/abc' });
       const callArgs = renderEmailSpy.mock.calls[0][1] as Record<string, string>;
       expect(callArgs.confirmLink).toMatch(/^https?:\/\//);
     });

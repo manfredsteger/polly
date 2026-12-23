@@ -1346,7 +1346,10 @@ router.post('/polls/:token/resend-email', emailRateLimiter, async (req, res) => 
   }
 });
 
-// Look up existing votes by email for a poll (used by org polls to merge bookings)
+// Whether an address has already voted in a poll. That is all the voting page
+// needs to point a guest to the private link, and all this route says: what the
+// address answered, under which name and with which comment is never returned,
+// because knowing an address does not prove that the votes are one's own.
 router.post('/polls/:token/votes-by-email', apiGeneralRateLimiter, async (req, res) => {
   try {
     const poll = await storage.getPollByPublicToken(req.params.token);
@@ -1361,16 +1364,7 @@ router.post('/polls/:token/votes-by-email', apiGeneralRateLimiter, async (req, r
 
     const existingVotes = await storage.getVotesByEmail(poll.id, email.toLowerCase().trim());
 
-    res.json({
-      hasVoted: existingVotes.length > 0,
-      votes: existingVotes.map(v => ({
-        optionId: v.optionId,
-        response: v.response,
-        voterName: v.voterName,
-        voterEmail: v.voterEmail,
-        comment: v.comment,
-      })),
-    });
+    res.json({ hasVoted: existingVotes.length > 0 });
   } catch (error) {
     console.error('Error looking up votes by email:', error);
     res.status(500).json({ error: 'Internal server error' });

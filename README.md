@@ -324,6 +324,7 @@ These values can also be edited from the Admin Panel after first start. When set
 | `POSTGRES_USER` | Bundled PostgreSQL user (docker-compose only) | `polly` |
 | `POSTGRES_PASSWORD` | Bundled PostgreSQL password (docker-compose only) | `polly_secret` |
 | `POSTGRES_DB` | Bundled PostgreSQL database (docker-compose only) | `polly` |
+| `POSTGRES_BIND_ADDRESS` | Host interface the bundled PostgreSQL port is published on. Use `0.0.0.0` only if another host must connect, and set a strong `POSTGRES_PASSWORD` first | `127.0.0.1` |
 
 These values create a missing admin only; they never overwrite an existing
 account on restart. Database-backed tests require a separately initialized test

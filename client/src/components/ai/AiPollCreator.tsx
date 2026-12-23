@@ -41,7 +41,7 @@ function BetaBadge() {
   );
 }
 
-function QuotaInfo({ remaining, t }: { remaining: number | null; t: (key: string, opts?: any) => string }) {
+function QuotaInfo({ remaining, t }: { remaining: number | null; t: ReturnType<typeof useTranslation>["t"] }) {
   if (remaining === null) return <span className="text-xs text-muted-foreground">{t('aiCreator.unlimited')}</span>;
   if (remaining === 0)
     return <span className="text-xs text-red-500">{t('aiCreator.quotaExhausted')}</span>;

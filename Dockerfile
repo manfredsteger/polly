@@ -3,28 +3,14 @@
 # Uses PUPPETEER_SKIP_CHROMIUM_DOWNLOAD to avoid 300MB bundled Chromium
 
 # ============================================
-# Stage 1: Dependencies (build tools + native modules)
+# Stage 1: Dependencies
 # ============================================
-FROM node:24-slim AS deps
-
-# Install build dependencies for native modules (canvas, pdfkit)
-# Note: Full apt reset to guarantee fresh package lists (no stale GPG signatures)
-RUN rm -rf /var/lib/apt/lists/* /var/cache/apt/* /etc/apt/apt.conf.d/docker-clean && \
-    apt-get clean && \
-    apt-get update --allow-releaseinfo-change && \
-    apt-get install -y --no-install-recommends \
-    python3 \
-    make \
-    g++ \
-    libcairo2-dev \
-    libpango1.0-dev \
-    libjpeg-dev \
-    libgif-dev \
-    libpixman-1-dev \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:24-trixie-slim AS deps
 
 # Skip Puppeteer Chromium download (we use system Chromium in production)
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+# Puppeteer 22+ reads PUPPETEER_SKIP_DOWNLOAD; the older name is kept for tooling that checks it.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 WORKDIR /app
 
@@ -38,10 +24,12 @@ RUN npm ci --foreground-scripts && npm cache clean --force
 # ============================================
 # Stage 2: Builder (compile TypeScript + Vite)
 # ============================================
-FROM node:24-slim AS builder
+FROM node:24-trixie-slim AS builder
 
 # Skip Puppeteer Chromium download
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+# Puppeteer 22+ reads PUPPETEER_SKIP_DOWNLOAD; the older name is kept for tooling that checks it.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 
 WORKDIR /app
 
@@ -66,10 +54,9 @@ RUN npm run build
 # ============================================
 # Stage 3: Production Runtime
 # ============================================
-FROM node:24-slim AS production
+FROM node:24-trixie-slim AS production
 
 # Install minimal runtime dependencies
-# - canvas/pdfkit: libcairo2 libpango-1.0-0 libjpeg62-turbo libgif7 libpixman-1-0
 # - Puppeteer: chromium (system installation, not bundled)
 # - ffmpeg: audio conversion for AI voice transcription (WebM → MP3)
 # - Database: postgresql-client (for pg_isready)
@@ -79,12 +66,6 @@ RUN rm -rf /var/lib/apt/lists/* /var/cache/apt/* /etc/apt/apt.conf.d/docker-clea
     apt-get clean && \
     apt-get update --allow-releaseinfo-change && \
     apt-get install -y --no-install-recommends \
-    libcairo2 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libjpeg62-turbo \
-    libgif7 \
-    libpixman-1-0 \
     chromium \
     ffmpeg \
     fonts-liberation \
@@ -95,6 +76,8 @@ RUN rm -rf /var/lib/apt/lists/* /var/cache/apt/* /etc/apt/apt.conf.d/docker-clea
 
 # Configure Puppeteer to use system Chromium (skip bundled download)
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+# Puppeteer 22+ reads PUPPETEER_SKIP_DOWNLOAD; the older name is kept for tooling that checks it.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 # Create non-root user for security

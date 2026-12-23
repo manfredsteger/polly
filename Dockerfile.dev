@@ -3,9 +3,6 @@
 
 FROM node:24-alpine
 
-# Install build dependencies for native modules
-RUN apk add --no-cache python3 make g++ cairo-dev pango-dev jpeg-dev giflib-dev cairo pango jpeg giflib
-
 WORKDIR /app
 
 # Copy package files

@@ -257,6 +257,7 @@ SESSION_SECRET=your-secure-random-string
 ```
 
 - **PostgreSQL 14+ recommended**
+- The bundled PostgreSQL port is published on `127.0.0.1` only. Set `POSTGRES_BIND_ADDRESS=0.0.0.0` if another host must reach the database, and set a strong `POSTGRES_PASSWORD` first.
 - The `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` variables are only used by the bundled docker-compose PostgreSQL service — they are ignored when `DATABASE_URL` is set directly
 - SSL connections are supported via query parameters: `?sslmode=require`
 

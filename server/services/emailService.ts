@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type SendMailOptions as MailOptions, type Transporter } from 'nodemailer';
 import { qrService } from './qrService';
 import { emailTemplateService, sanitizeEmailSubject } from './emailTemplateService';
 import type { EmailTemplateType, EmailLanguage } from '@shared/schema';
@@ -80,19 +80,19 @@ interface SendMailOptions {
   text: string;
   priority?: EmailPriority;
   fromPrefix?: string;
-  attachments?: nodemailer.SendMailOptions['attachments'];
+  attachments?: MailOptions['attachments'];
   isBulk?: boolean;
 }
 
 export class EmailService {
-  private transporter: nodemailer.Transporter | null = null;
+  private transporter: Transporter | null = null;
   private isConfigured: boolean = false;
 
   get smtpConfigured(): boolean {
     return this.isConfigured;
   }
 
-  configureForTesting(transporter: nodemailer.Transporter): void {
+  configureForTesting(transporter: Transporter): void {
     this.transporter = transporter;
     this.isConfigured = true;
   }
@@ -223,7 +223,7 @@ export class EmailService {
       headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
     }
 
-    const mailOptions: nodemailer.SendMailOptions = {
+    const mailOptions: MailOptions = {
       from: this.getFromAddress(options.fromPrefix),
       to: options.to,
       subject: sanitizeEmailSubject(options.subject),
@@ -650,7 +650,7 @@ export class EmailService {
         failedSummaryText,
       }, lang);
 
-      const attachments: nodemailer.SendMailOptions['attachments'] = pdfBuffer
+      const attachments: MailOptions['attachments'] = pdfBuffer
         ? [{ filename: T.pdfFilename(testRun.id), content: pdfBuffer, contentType: 'application/pdf' }]
         : undefined;
 
@@ -735,7 +735,7 @@ export class EmailService {
         closingMessageText,
       }, lang);
 
-      const attachments: nodemailer.SendMailOptions['attachments'] = [
+      const attachments: MailOptions['attachments'] = [
         {
           filename: F.icsFilename,
           content: icsBuffer,

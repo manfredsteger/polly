@@ -296,7 +296,7 @@ poll-tests:
 
 e2e-tests:
   stage: test
-  image: mcr.microsoft.com/playwright:v1.57.0-noble
+  image: mcr.microsoft.com/playwright:v1.66.1-noble
   dependencies:
     - build
   retry:
@@ -350,6 +350,5 @@ security-audit:
   before_script:
     - apt-get update && apt-get install -y git
   script:
-    - *npm_install
-    - npm audit --audit-level=high || true
-  allow_failure: true
+    - node scripts/audit-gate.mjs
+  allow_failure: false

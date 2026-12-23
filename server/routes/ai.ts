@@ -19,15 +19,49 @@ import { z } from "zod";
 import { storage } from "../storage";
 import { emailService } from "../services/emailService";
 import { getRequestLanguage } from '../services/emailLanguage';
-import { pollCreationRateLimiter } from "../services/apiRateLimiterService";
+import { apiRateLimiter, pollCreationRateLimiter } from "../services/apiRateLimiterService";
 import multer from "multer";
+import type { Request, Response, NextFunction } from "express";
 
 const router = Router();
 
+// Voice input is a dictated poll description, not a file import. Uploads are held in
+// memory, so the cap is kept close to what the transcription provider accepts in one piece.
+export const MAX_AUDIO_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const TRANSCRIBE_RATE_LIMIT = { windowMs: 60 * 1000, maxRequests: 10 };
+
+// MediaRecorder labels audio-only WebM as video/webm in some browsers.
+const isAudioUpload = (mimeType: string) => mimeType.startsWith("audio/") || mimeType === "video/webm";
+
 const audioUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 100 * 1024 * 1024 },
+  limits: { fileSize: MAX_AUDIO_UPLOAD_BYTES, files: 1, fields: 5 },
+  fileFilter: (_req, file, cb) => {
+    if (isAudioUpload(file.mimetype)) return cb(null, true);
+    cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname));
+  },
 });
+
+// Per-client limit for transcription. The AI quota (aiRateLimitMiddleware) decides whether a
+// client may use AI at all; this bounds how often audio is sent to the provider.
+const transcribeRateLimiter = apiRateLimiter.createMiddleware("ai-transcribe", {
+  ...TRANSCRIBE_RATE_LIMIT,
+  message: "Zu viele Transkriptionen. Bitte warten Sie einen Moment.",
+});
+
+function audioUploadMiddleware(req: Request, res: Response, next: NextFunction): void {
+  audioUpload.single("audio")(req, res, (err: unknown) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({
+        success: false,
+        error: `Audiodatei ist zu groß (maximal ${MAX_AUDIO_UPLOAD_BYTES / 1024 / 1024} MB)`,
+      });
+      return;
+    }
+    res.status(400).json({ success: false, error: "Ungültiger Audio-Upload" });
+  });
+}
 
 type AiProviderModel = {
   id: string;
@@ -266,7 +300,8 @@ async function checkKeyAgainstProvider(baseUrl: string, apiKey: string | null): 
 }
 
 // POST /api/v1/ai/transcribe — Audio → Text via GWDG Whisper
-router.post("/transcribe", audioUpload.single("audio"), async (req, res) => {
+// The limiters run before the upload is read, so a refused request never buffers a file.
+router.post("/transcribe", transcribeRateLimiter, aiRateLimitMiddleware, audioUploadMiddleware, async (req, res) => {
   try {
     const transcribeSettings = await getAiSettings();
     if (!getEffectiveApiKey(transcribeSettings)) {

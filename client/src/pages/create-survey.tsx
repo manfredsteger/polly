@@ -66,7 +66,7 @@ interface SortableSurveyRowProps {
   onImageUploaded: (url: string) => void;
   onImageRemoved: () => void;
   onAltTextChange: (alt: string) => void;
-  t: (key: string, opts?: Record<string, unknown>) => string;
+  t: ReturnType<typeof useTranslation>["t"];
 }
 
 function SortableSurveyRow({ option, index, options, onUpdate, onRemove, onImageUploaded, onImageRemoved, onAltTextChange, t }: SortableSurveyRowProps) {

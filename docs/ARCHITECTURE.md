@@ -119,7 +119,7 @@ cmdk                → Command palette
 
 ### Backend
 ```
-Node.js 22 LTS      → Runtime
+Node.js 24 LTS      → Runtime
 Express.js          → Web framework
 TypeScript          → Type safety
 Drizzle ORM         → Database queries
@@ -129,7 +129,6 @@ express-session     → Session management
 connect-pg-simple   → PostgreSQL session store
 ws                  → WebSocket server
 Nodemailer          → Email sending (SMTP)
-@sendgrid/mail      → Email sending (SendGrid alternative)
 Puppeteer           → PDF generation
 OpenAI SDK          → AI poll creation (GWDG SAIA compatible)
 openid-client       → Keycloak OIDC integration

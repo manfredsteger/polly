@@ -9,6 +9,10 @@
 # With Demo Data:
 #   SEED_DEMO_DATA=true docker compose up -d
 #
+# The defaults below (session secret, database and admin password) are public and meant
+# for local evaluation. Set SESSION_SECRET, POSTGRES_PASSWORD and ADMIN_PASSWORD in .env
+# before going live; see docs/SELF-HOSTING.md.
+#
 # Custom Admin Credentials:
 #   ADMIN_USERNAME=myadmin ADMIN_PASSWORD=MySecurePass123! docker compose up -d
 #   (Default: admin / Admin123!)
@@ -41,7 +45,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Published on the host loopback only. Set POSTGRES_BIND_ADDRESS=0.0.0.0 to expose it
+      # on the network (use a strong POSTGRES_PASSWORD first).
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-polly} -d ${POSTGRES_DB:-polly}"]
       interval: 10s
@@ -153,7 +159,8 @@ services:
     volumes:
       - clamav_data:/var/lib/clamav
     ports:
-      - "${CLAMAV_PORT:-3310}:3310"
+      # clamd has no authentication: publish on the host loopback only.
+      - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
     environment:
       # Reduce memory footprint for small deployments
       CLAMAV_NO_FRESHCLAMD: "false"

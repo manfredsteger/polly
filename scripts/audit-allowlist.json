@@ -1,0 +1,8 @@
+[
+  {
+    "id": "GHSA-mrhx-c7xc-m3w5",
+    "package": "zod",
+    "reason": "Fixed only in Zod 4. JSON request bodies are capped at 1 MB (express.json), which bounds the collections Zod validates. Remove this entry with the Zod 4 migration.",
+    "expires": "2027-03-31"
+  }
+]

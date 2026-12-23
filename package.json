@@ -76,7 +76,7 @@
     "i18next": "^27.2.16",
     "i18next-browser-languagedetector": "^8.2.0",
     "input-otp": "^1.4.2",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.3.0",
     "lucide-react": "^0.453.0",
     "marked": "^18.0.7",
     "matrix-js-sdk": "^38.4.0",

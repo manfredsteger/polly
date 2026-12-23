@@ -40,6 +40,7 @@ Security and maintenance release: three fixes for every version from 0.1.0-beta.
 
 ### Documentation
 - README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
+- README: the two recordings and the three screenshots of the admin area that the README shows are back, taken anew at a local instance with example data.
 - CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).
 - DOCKERHUB: version examples updated.
 - RELEASING: checklist reminds to update version strings in README and DOCKERHUB.

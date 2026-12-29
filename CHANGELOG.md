@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `GET /api/v1/auth/me` answers a session whose account no longer exists only after the session is removed from the store. Before, the answer could come first, and a request sent right after it could still find the session.
+
+### Changed
+- Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
+
 ## [0.1.0-beta.12] - 2026-12-29
 
 Security release for every version from 0.1.0-beta.1 to 0.1.0-beta.11. Updating is recommended. After the update everybody signs in once.

@@ -44,7 +44,9 @@ router.get('/me', async (req, res) => {
     const user = req.tokenUser || await storage.getUser(userId);
     if (!user) {
       if (req.session?.userId) {
-        req.session.destroy(() => {});
+        // Answer only once the session is gone from the store: the browser's
+        // next request must not find it again.
+        await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
       }
       return res.json({ user: null });
     }

@@ -30,6 +30,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: zod
         update-types: [version-update:semver-major]
+      # drizzle-zod 0.8 produces Zod 4 types; held back until the Zod 4 migration.
+      - dependency-name: drizzle-zod
+        versions: [">=0.8.0"]
       - dependency-name: vite
         update-types: [version-update:semver-major]
       - dependency-name: tailwindcss

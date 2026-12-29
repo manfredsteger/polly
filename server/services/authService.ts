@@ -1,5 +1,6 @@
 import * as client from 'openid-client';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { storage } from '../storage';
 import type { User } from '@shared/schema';
 import { getBaseUrl } from '../utils/baseUrl';
@@ -123,6 +124,7 @@ export const authService = {
   async initializeKeycloak(): Promise<boolean> {
     const config = getKeycloakConfig();
     if (!config) {
+      oidcConfig = null;
       console.log('Keycloak not configured - OIDC login disabled');
       return false;
     }
@@ -142,6 +144,36 @@ export const authService = {
     return oidcConfig !== null;
   },
 
+  /** Sign-in through the provider is configured (whether or not its discovery succeeded). */
+  isKeycloakConfigured(): boolean {
+    return getKeycloakConfig() !== null;
+  },
+
+  /**
+   * What the check of a logout token needs: the discovery Polly loaded for
+   * sign-in (issuer, jwks_uri) and its own client. Null while sign-in through
+   * the provider is not available.
+   */
+  getLogoutTokenContext(): { configuration: client.Configuration; clientId: string } | null {
+    const config = getKeycloakConfig();
+    if (!oidcConfig || !config) return null;
+    return { configuration: oidcConfig, clientId: config.clientId };
+  },
+
+  /**
+   * RP-initiated logout: the end_session_endpoint of the discovery document
+   * with id_token_hint, client_id and post_logout_redirect_uri. Null when the
+   * provider names no such endpoint.
+   */
+  buildEndSessionUrl(idToken: string): string | null {
+    if (!oidcConfig || !oidcConfig.serverMetadata().end_session_endpoint) return null;
+    return client.buildEndSessionUrl(oidcConfig, {
+      id_token_hint: idToken,
+      // Land on the public homepage after signing out, not the login page.
+      post_logout_redirect_uri: getBaseUrl(),
+    }).href;
+  },
+
   getDisplayConfig(): {
     configured: boolean;
     enabled: boolean;
@@ -149,6 +181,7 @@ export const authService = {
     clientId: string;
     hasClientSecret: boolean;
     callbackUrl: string;
+    backchannelLogoutUrl: string;
   } {
     const config = getKeycloakConfig();
     const issuerUrl = resolveIssuerUrl(config);
@@ -160,6 +193,7 @@ export const authService = {
       clientId: config?.clientId || '',
       hasClientSecret: !!(config?.clientSecret),
       callbackUrl: config?.redirectUri || '',
+      backchannelLogoutUrl: config ? `${getBaseUrl()}/api/v1/idm/backchannel-logout` : '',
     };
   },
 
@@ -241,7 +275,9 @@ export const authService = {
   },
 
   async initiateKeycloakLogin(req: any): Promise<{ authUrl: string; codeVerifier: string; state: string }> {
-    const state = Math.random().toString(36).substring(7);
+    // 32 bytes from the crypto generator: the state binds the callback to the
+    // browser that started the sign-in and must not be guessable.
+    const state = randomBytes(32).toString('base64url');
     const result = await this.getKeycloakAuthUrl(state);
     if (!result) {
       throw new Error('Keycloak not configured');
@@ -329,6 +365,14 @@ export const authService = {
           user = await storage.updateUser(user.id, syncData);
         }
         await storage.updateUserLastLogin(user.id);
+      }
+
+      // The provider session this sign-in came from, for the back-channel
+      // logout and the sign-out with id_token_hint. An addition: a sign-in
+      // without it (no ID token string, no sid) goes on as before.
+      if (req && tokens.id_token) {
+        const sid = typeof claims.sid === 'string' && claims.sid !== '' ? claims.sid : undefined;
+        req.providerLogin = { sub: keycloakId, ...(sid ? { sid } : {}), idToken: tokens.id_token };
       }
 
       return user;

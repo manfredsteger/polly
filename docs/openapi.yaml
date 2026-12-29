@@ -345,6 +345,80 @@ paths:
                     $ref: '#/components/schemas/User'
                     nullable: true
 
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Abmelden
+      description: |
+        Beendet die Session. Wurde sie über den Identity Provider angemeldet und nennt
+        dessen Discovery-Dokument einen `end_session_endpoint`, enthält die Antwort
+        `keycloakLogoutUrl`: diese Adresse mit `id_token_hint`, `client_id` und
+        `post_logout_redirect_uri` (APP_URL). Der Browser ruft sie auf, damit auch
+        die Sitzung beim Provider endet. `SSO_SINGLE_LOGOUT=false` schaltet das ab;
+        lokale Sessions erhalten nie eine Adresse.
+      responses:
+        '200':
+          description: Abgemeldet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+                  keycloakLogoutUrl:
+                    type: string
+                    format: uri
+                    description: Nur bei Sessions des Identity Providers (siehe oben)
+        '500':
+          description: Session konnte nicht beendet werden
+
+  /idm/backchannel-logout:
+    post:
+      tags: [Auth]
+      summary: Back-Channel-Logout des Identity Providers
+      description: |
+        OpenID Connect Back-Channel Logout 1.0. Der Identity Provider ruft die
+        Adresse von seinem Server aus auf, wenn eine Sitzung dort endet; Polly
+        beendet dann die passenden Sessions (alle mit dieser `sid`, ohne `sid`
+        alle des Kontos `sub`, dazu die Sessions des Kontos ohne gespeicherte
+        `sid`). Kein Cookie, keine Herkunft: Beleg ist allein das signierte
+        Logout-Token, geprüft gegen die veröffentlichten Schlüssel des Providers
+        (nur asymmetrische Verfahren, `iss`, `aud`, `iat` höchstens fünf Minuten
+        alt, `events` mit dem Back-Channel-Logout-Ereignis, `sid` oder `sub`,
+        kein `nonce`). Eigene Begrenzung: 1200 Aufrufe je Adresse in 15 Minuten.
+        Ohne konfigurierte Anmeldung über den Provider gibt es die Route nicht.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              properties:
+                logout_token:
+                  type: string
+                  description: Signiertes Logout-Token (JWT) des Providers
+      responses:
+        '200':
+          description: Angenommen; leerer Inhalt, gleich ob eine Session bestand (Cache-Control no-store)
+        '400':
+          description: Logout-Token fehlt oder verletzt eine Regel; nichts beendet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum: [invalid_request]
+        '429':
+          description: Zu viele Aufrufe von dieser Adresse (Retry-After)
+        '503':
+          description: Schlüssel des Providers nicht abrufbar; nichts beendet, der Provider kann es erneut versuchen
+
   /auth/methods:
     get:
       tags: [Auth]

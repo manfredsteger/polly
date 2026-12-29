@@ -46,6 +46,12 @@ interface OidcConfig {
   clientId: string;
   hasClientSecret: boolean;
   callbackUrl: string;
+  backchannelLogoutUrl?: string;
+  /** What Polly received at the back-channel logout: time and outcome of the last calls. */
+  backchannelLogout?: {
+    lastAccepted: { at: string; outcome: string } | null;
+    lastRefused: { at: string; reason: string } | null;
+  } | null;
 }
 
 const DEFAULT_POLICY = {
@@ -57,7 +63,7 @@ const DEFAULT_POLICY = {
 };
 
 export function OIDCSettingsPanel({ onBack }: { onBack: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isTesting, setIsTesting] = useState(false);
@@ -507,6 +513,49 @@ export function OIDCSettingsPanel({ onBack }: { onBack: () => void }) {
                   <p className="text-xs text-muted-foreground mt-1">{t('admin.oidc.callbackUrlHint')}</p>
                 </div>
               </div>
+
+              {oidcConfig?.configured && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="keycloak-backchannel">{t('admin.oidc.backchannelLogoutUrl')}</Label>
+                    <Input
+                      id="keycloak-backchannel"
+                      value={oidcConfig.backchannelLogoutUrl || ''}
+                      readOnly
+                      className="bg-muted"
+                      data-testid="input-keycloak-backchannel"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">{t('admin.oidc.backchannelLogoutUrlHint')}</p>
+                  </div>
+                  <div data-testid="status-keycloak-backchannel">
+                    <Label>{t('admin.oidc.backchannelStatus')}</Label>
+                    <div className="mt-2 space-y-1 text-sm">
+                      {!oidcConfig.backchannelLogout?.lastAccepted && !oidcConfig.backchannelLogout?.lastRefused && (
+                        <p className="text-muted-foreground" data-testid="text-backchannel-none">{t('admin.oidc.backchannelNone')}</p>
+                      )}
+                      {oidcConfig.backchannelLogout?.lastAccepted && (
+                        <p className="flex items-start text-green-600 dark:text-green-400" data-testid="text-backchannel-accepted">
+                          <CheckCircle className="w-4 h-4 mr-1 mt-0.5 shrink-0" />
+                          {t('admin.oidc.backchannelLastAccepted', {
+                            time: new Date(oidcConfig.backchannelLogout.lastAccepted.at).toLocaleString(i18n.language),
+                            outcome: t(`admin.oidc.backchannelOutcome.${oidcConfig.backchannelLogout.lastAccepted.outcome}`),
+                          })}
+                        </p>
+                      )}
+                      {oidcConfig.backchannelLogout?.lastRefused && (
+                        <p className="flex items-start text-red-600 dark:text-red-400" data-testid="text-backchannel-refused">
+                          <XCircle className="w-4 h-4 mr-1 mt-0.5 shrink-0" />
+                          {t('admin.oidc.backchannelLastRefused', {
+                            time: new Date(oidcConfig.backchannelLogout.lastRefused.at).toLocaleString(i18n.language),
+                            reason: t(`admin.oidc.backchannelReason.${oidcConfig.backchannelLogout.lastRefused.reason}`),
+                          })}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2" data-testid="text-backchannel-hint">{t('admin.oidc.backchannelStatusHint')}</p>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center space-x-2 pt-2">
                 <Switch id="keycloak-enabled" checked={oidcConfig?.enabled ?? false} disabled data-testid="switch-keycloak-enabled" />

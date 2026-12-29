@@ -4,7 +4,7 @@ import createMemoryStore from "memorystore";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { users, type User } from "@shared/schema";
 import { db } from "../db";
 import { storage } from "../storage";
@@ -22,6 +22,11 @@ import { storage } from "../storage";
  * changes - by the user, by a mailed reset link, by an administrator, by any
  * future route - every session opened before ends at its next request.
  * signInSession() is the only place that signs a session in.
+ *
+ * A session signed in through the identity provider also keeps the provider
+ * session it came from (providerLogin: sub, sid, ID token). When that session
+ * ends at the provider, the provider calls Polly (back-channel logout,
+ * server/routes/idm.ts) and endProviderSessions() removes the matching rows.
  */
 
 declare module "express-session" {
@@ -30,7 +35,21 @@ declare module "express-session" {
     credentialStamp?: string;
     /** The same for a login that still waits for its second factor. */
     pendingMfaStamp?: string;
+    /** The provider session a sign-in through the identity provider came from. */
+    providerLogin?: ProviderLogin;
   }
+}
+
+/**
+ * What a session keeps of the identity provider: the account there (`sub`),
+ * the provider session (`sid`, when the ID token names one) and the ID token
+ * itself, sent back as id_token_hint when the person signs out. Nothing of it
+ * is a precondition of a sign-in.
+ */
+export interface ProviderLogin {
+  sub: string;
+  sid?: string;
+  idToken: string;
 }
 
 // req.sessionAccount (declared with the other request fields in
@@ -113,7 +132,10 @@ class CredentialCheckedStore extends session.Store {
   constructor(private readonly inner: session.Store) {
     super();
     if (typeof inner.touch === 'function') {
-      this.touch = (sid, data, callback) => inner.touch!(sid, data, callback);
+      this.touch = (sid, data, callback) => {
+        if (endedByProvider(sid)) return callback?.();
+        inner.touch!(sid, data, callback);
+      };
     }
   }
 
@@ -153,6 +175,9 @@ class CredentialCheckedStore extends session.Store {
   }
 
   set(sid: string, data: SessionData, callback?: (err?: unknown) => void): void {
+    // A request of a session the provider ended may still be running; when it
+    // ends, express-session writes the session back. That must not revive it.
+    if (endedByProvider(sid)) return callback?.();
     this.inner.set(sid, data, callback);
   }
 
@@ -169,24 +194,99 @@ function save(req: Request): Promise<void> {
   return new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
 }
 
+// The provider session of the login this request finishes: a login through
+// the provider that waited for its second factor carries it on.
+function providerLoginOfPendingStep(req: Request, account: User): ProviderLogin | undefined {
+  if (req.session?.userId != null || req.session?.pendingMfaUserId !== account.id) return undefined;
+  return req.session.providerLogin;
+}
+
 /**
  * The only place that signs a session in: a new session id, the account and
  * the stamp of its current credentials. Pass the account as it is stored now.
+ * providerLogin: the provider session of a sign-in through the identity provider.
  */
-export async function signInSession(req: Request, account: User, options: { markActivity?: boolean } = {}): Promise<void> {
+export async function signInSession(
+  req: Request,
+  account: User,
+  options: { markActivity?: boolean; providerLogin?: ProviderLogin } = {},
+): Promise<void> {
+  const providerLogin = options.providerLogin ?? providerLoginOfPendingStep(req, account);
   await regenerate(req);
   req.session.userId = account.id;
   req.session.credentialStamp = credentialFingerprint(account);
+  if (providerLogin) req.session.providerLogin = providerLogin;
   if (options.markActivity) req.session.lastActivity = Date.now();
   await save(req);
 }
 
 /** Password (or identity provider) accepted, the second factor is still to come. */
-export async function beginSecondFactorStep(req: Request, account: User): Promise<void> {
+export async function beginSecondFactorStep(
+  req: Request,
+  account: User,
+  options: { providerLogin?: ProviderLogin } = {},
+): Promise<void> {
   await regenerate(req);
   req.session.pendingMfaUserId = account.id;
   req.session.pendingMfaStamp = credentialFingerprint(account);
+  if (options.providerLogin) req.session.providerLogin = options.providerLogin;
   await save(req);
+}
+
+// Session ids the identity provider ended, for as long as a request of them
+// may still be running. In memory: one Polly process holds its own requests.
+const ENDED_SESSION_MEMORY_MS = 10 * 60 * 1000;
+const endedSessions = new Map<string, number>();
+
+function endedByProvider(sid: string): boolean {
+  const until = endedSessions.get(sid);
+  if (until === undefined) return false;
+  if (until > Date.now()) return true;
+  endedSessions.delete(sid);
+  return false;
+}
+
+function rememberEnded(sids: Iterable<string>): void {
+  const now = Date.now();
+  for (const [sid, until] of endedSessions) if (until <= now) endedSessions.delete(sid);
+  for (const sid of sids) endedSessions.set(sid, now + ENDED_SESSION_MEMORY_MS);
+}
+
+/**
+ * Ends the sessions of a provider session that ended at the identity provider
+ * (OpenID Connect Back-Channel Logout): every session with that `sid`; without
+ * `sid` every session of the account `sub`. Sessions of the account that hold
+ * no provider `sid` (opened before Polly kept it, or the provider sent none)
+ * could be the one that ended and end as well; with a `sid`, sessions of the
+ * account with another `sid` stay. Covers half-finished logins waiting for
+ * their second factor. Returns the number of sessions ended.
+ */
+export async function endProviderSessions(target: { sid: string | null; sub: string | null }): Promise<number> {
+  const ended = new Set<string>();
+  const subjects = new Set<string>(target.sub ? [target.sub] : []);
+
+  if (target.sid) {
+    const bySid = await db.execute(sql`
+      delete from "session" where sess -> 'providerLogin' ->> 'sid' = ${target.sid}
+      returning sid, sess -> 'providerLogin' ->> 'sub' as sub`);
+    for (const row of bySid.rows as Array<{ sid: string; sub: string | null }>) {
+      ended.add(row.sid);
+      if (!target.sub && row.sub) subjects.add(row.sub);
+    }
+  }
+
+  for (const subject of subjects) {
+    const accountIds = sql`(select ${users.id}::text from ${users} where ${users.keycloakId} = ${subject})`;
+    const ofAccount = sql`(sess -> 'providerLogin' ->> 'sub' = ${subject}
+      or sess ->> 'userId' in ${accountIds}
+      or sess ->> 'pendingMfaUserId' in ${accountIds})`;
+    const which = target.sid ? sql`${ofAccount} and sess -> 'providerLogin' ->> 'sid' is null` : ofAccount;
+    const bySubject = await db.execute(sql`delete from "session" where ${which} returning sid`);
+    for (const row of bySubject.rows as Array<{ sid: string }>) ended.add(row.sid);
+  }
+
+  rememberEnded(ended);
+  return ended.size;
 }
 
 /**

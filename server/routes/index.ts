@@ -18,6 +18,7 @@ import usersRouter from "./users";
 import exportRouter from "./export";
 import systemRouter from "./system";
 import aiRouter from "./ai";
+import idmRouter from "./idm";
 
 export function registerRoutes(app: Express): Server {
   // Serve uploaded images (unversioned static files) - MUST be before API routes
@@ -104,6 +105,10 @@ export function registerRoutes(app: Express): Server {
   
   // Auth routes: /api/v1/auth/*
   v1Router.use('/auth', authRouter);
+
+  // Calls of the identity provider: /api/v1/idm/* (back-channel logout), on
+  // their own prefix, apart from /auth and /admin.
+  v1Router.use('/', idmRouter);
   
   // Export routes (QR, PDF, CSV, ICS, calendar) - mounted on v1Router root for proper paths
   v1Router.use('/', exportRouter);

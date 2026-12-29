@@ -34,6 +34,7 @@ When reporting a vulnerability, please include:
 Polly implements the following security measures:
 
 - **Session-based authentication** with PostgreSQL-backed session store; changing the password or the second factor (by the user, by a reset link or by an admin) ends every other session of the account; a new password also ends every reset link and every e-mail change link mailed before
+- **Sessions end with the identity provider session** — with OpenID Connect sign-in, a session that ends at the provider (signed out elsewhere, ended by an administrator, account locked) ends in Polly too: back-channel logout at `/api/v1/idm/backchannel-logout`, every logout token checked against the provider's published keys (asymmetric algorithms only, issuer, audience, fresh `iat`, logout event, no `nonce`). Signing out of a provider session also ends the provider session (`id_token_hint`); see [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)
 - **Bcrypt password hashing** with salt rounds
 - **CSRF protection** via SameSite=Lax cookies
 - **Rate limiting** on login, registration, and API endpoints

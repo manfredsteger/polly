@@ -7,12 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.13] - 2026-12-29
+
+Security release for installations that sign in through an OpenID Connect provider such as Keycloak. 0.1.0-beta.12 ended an account's other sessions when a password or second factor stored in Polly changed; a session opened through the provider still lived on after it had ended there. Installations with local accounts only need no action. Signing in through the provider works as before, with or without the new setting at the provider.
+
+### Security
+- **A session signed in through the provider ends in Polly when it ends at the provider** (OpenID Connect Back-Channel Logout 1.0). The provider calls Polly when a person signs out in another application, an administrator ends their sessions or the account is locked, and Polly ends the matching sessions at once. Before, such a session stayed valid for 24 hours after its last request, so a session in use never ended.
+- **Logout tokens are checked strictly** against the keys the provider publishes: asymmetric algorithms only, issuer, audience, an `iat` at most five minutes old, the back-channel logout event, `sid` or `sub`, and no `nonce`. Every refusal gets the same answer, and the answer does not tell whether a session existed.
+- **Signing out of a provider session sends `id_token_hint`** to the `end_session_endpoint` of the provider's discovery document, so the session at the provider ends as well. The address is no longer written to the log.
+- **The `state` of the provider sign-in comes from the crypto generator** (32 random bytes) instead of `Math.random()`.
+
+### Added
+- `POST /api/v1/idm/backchannel-logout` (form field `logout_token`), on its own prefix apart from `/api/v1/auth` and `/api/v1/admin`, limited to 1200 calls per address in 15 minutes. It exists only when sign-in through the provider is configured.
+- Admin → Settings → Authentication shows the back-channel logout address to enter at the provider, and time and outcome of the last accepted and the last refused call. Polly cannot read the provider's settings; an accepted call is the proof that the setting works.
+
+### Changed
+- **`SSO_SINGLE_LOGOUT` is on by default** for sessions signed in through the provider, whenever the provider names an `end_session_endpoint`; `SSO_SINGLE_LOGOUT=false` keeps signing out local to Polly. The address comes from the discovery document, no longer from `<issuer>/protocol/openid-connect/logout`. `docker-compose.yml` defaults to `true`.
+- `GET /api/v1/oidc-config` additionally returns `backchannelLogoutUrl` and `backchannelLogout`.
+- Dependencies: the GitHub Actions of the pipelines, jsdom 31, nanoid 6, the types of supertest 7, TypeScript 5.9, esbuild 0.28 and the minor and patch updates of Radix, TanStack Query, i18next, marked and typescript-eslint. `jose` is now a direct dependency at the version the lockfile already held.
+- Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
+- Dependabot holds `tailwind-merge` below 3 until the Tailwind CSS 4 migration: version 3 no longer supports Tailwind CSS 3.
+
 ### Fixed
 - `GET /api/v1/auth/me` answers a session whose account no longer exists only after the session is removed from the store. Before, the answer could come first, and a request sent right after it could still find the session.
 
-### Changed
-- Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
-- Dependabot holds `tailwind-merge` below 3 until the Tailwind CSS 4 migration: version 3 no longer supports Tailwind CSS 3.
+### Deployment notes
+- **Enter the back-channel logout address at the provider.** In the client of Polly: "Backchannel logout URL" = `<APP_URL>/api/v1/idm/backchannel-logout`, "Backchannel logout session required" on. The address is shown under Admin → Settings → Authentication and must be reachable from the provider's server. Without this setting everything works as before and sessions do not end from the provider. To check it, end a session at the provider and look at the status on the same admin page. The clocks of both servers must be roughly right (five-minute window).
+- **Signing out now leads to the provider.** An installation that never set `SSO_SINGLE_LOGOUT` sends a provider session on to the provider at sign-out. `<APP_URL>` must be a valid post-logout redirect URI of the client there, otherwise the provider shows an error page after signing out. Set `SSO_SINGLE_LOGOUT=false` to keep the former behaviour.
+- **Sessions opened before the update** hold nothing of the provider. The first valid logout token that names the account ends all of them; signing out of such a session stays local to Polly. Nobody has to sign in again because of the update.
+- **Several Polly instances behind a load balancer:** a request still running in one instance can write back a session another instance just ended. A single instance is not affected.
+
+### Documentation
+- `docs/SELF-HOSTING.md` describes the set-up at the provider, what happens without it and how to check it; `docs/openapi.yaml` and `docs/API-DOCUMENTATION.md` describe the new route and the changed sign-out answer.
 
 ## [0.1.0-beta.12] - 2026-12-29
 
@@ -336,6 +362,7 @@ Security and maintenance release: three fixes for every version from 0.1.0-beta.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.0-beta.13 | 2026-12-29 | Security: a session signed in through the OpenID Connect provider ends in Polly when it ends at the provider (back-channel logout); sign-out with `id_token_hint` |
 | 0.1.0-beta.12 | 2026-12-29 | Security: a change of password or second factor ends the account's other sessions; a new password ends reset and e-mail change links mailed before |
 | 0.1.0-beta.11 | 2026-12-23 | Security and maintenance: e-mail change confirms the new address, vote lookup returns no votes, transcription access rules, localhost-only database port, dependency and base-image updates |
 | 0.1.0-beta.10 | 2026-11-09 | Security hardening: test mode off by default, PDF export escaping, vote ownership |
@@ -350,7 +377,8 @@ Security and maintenance release: three fixes for every version from 0.1.0-beta.
 
 ---
 
-[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.12...HEAD
+[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.13...HEAD
+[0.1.0-beta.13]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.12...v0.1.0-beta.13
 [0.1.0-beta.12]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...v0.1.0-beta.12
 [0.1.0-beta.11]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...v0.1.0-beta.11
 [0.1.0-beta.10]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.9...v0.1.0-beta.10

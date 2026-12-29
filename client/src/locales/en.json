@@ -1951,6 +1951,28 @@
       "clientSecret": "Client Secret",
       "callbackUrl": "Callback URL",
       "callbackUrlHint": "Add to Keycloak as valid redirect URI",
+      "backchannelLogoutUrl": "Backchannel logout URL",
+      "backchannelLogoutUrlHint": "Enter it at the identity provider in the client as \"Backchannel logout URL\" and switch on \"Backchannel logout session required\" there.",
+      "backchannelStatus": "Calls from the identity provider",
+      "backchannelNone": "No call received yet.",
+      "backchannelLastAccepted": "Last accepted call: {{time}} – {{outcome}}",
+      "backchannelLastRefused": "Last refused call: {{time}} – {{reason}}",
+      "backchannelOutcome": {
+        "session_ended": "session ended",
+        "no_session": "no matching session"
+      },
+      "backchannelReason": {
+        "missing_token": "no logout token sent",
+        "malformed": "not a valid token",
+        "signature": "signature or key not valid",
+        "issuer": "wrong issuer (iss)",
+        "audience": "wrong audience (aud)",
+        "time": "time not valid or too old",
+        "claims": "claims not valid",
+        "not_a_logout_token": "not a logout token (events missing or nonce present)",
+        "no_subject": "neither sid nor sub given",
+        "keys_unavailable": "keys of the identity provider not reachable"
+      },
       "enableOidc": "Enable OIDC Authentication",
       "testConnection": "Test Connection",
       "testSuccess": "Keycloak connection established successfully.",

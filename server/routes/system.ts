@@ -5,6 +5,7 @@ import { matrixService } from "../services/matrixService";
 import { imageService } from "../services/imageService";
 import { emailService } from "../services/emailService";
 import { authService } from "../services/authService";
+import { getBackchannelStatus } from "../services/backchannelLogout";
 import { getBaseUrl } from "../utils/baseUrl";
 
 const router = Router();
@@ -27,8 +28,16 @@ router.post('/smtp-test', requireAdmin, async (req, res) => {
   res.json(result);
 });
 
-router.get('/oidc-config', requireAdmin, (req, res) => {
-  res.json(authService.getDisplayConfig());
+router.get('/oidc-config', requireAdmin, async (req, res) => {
+  // With the address to enter at the provider for the back-channel logout,
+  // what Polly received there: time and outcome of the last calls.
+  let backchannelLogout = null;
+  try {
+    backchannelLogout = await getBackchannelStatus();
+  } catch (error) {
+    console.error('[Back-channel logout] status could not be read:', error instanceof Error ? error.message : error);
+  }
+  res.json({ ...authService.getDisplayConfig(), backchannelLogout });
 });
 
 router.post('/oidc-test', requireAdmin, async (req, res) => {

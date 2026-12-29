@@ -181,6 +181,7 @@ export const authService = {
     clientId: string;
     hasClientSecret: boolean;
     callbackUrl: string;
+    backchannelLogoutUrl: string;
   } {
     const config = getKeycloakConfig();
     const issuerUrl = resolveIssuerUrl(config);
@@ -192,6 +193,7 @@ export const authService = {
       clientId: config?.clientId || '',
       hasClientSecret: !!(config?.clientSecret),
       callbackUrl: config?.redirectUri || '',
+      backchannelLogoutUrl: config ? `${getBaseUrl()}/api/v1/idm/backchannel-logout` : '',
     };
   },
 

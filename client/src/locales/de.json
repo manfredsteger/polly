@@ -639,7 +639,7 @@
     "profileUpdatedDescription": "Ihre Änderungen wurden gespeichert.",
     "profileUpdateError": "Profil konnte nicht aktualisiert werden.",
     "passwordChanged": "Passwort geändert",
-    "passwordChangedDescription": "Ihr Passwort wurde erfolgreich geändert.",
+    "passwordChangedDescription": "Ihr Passwort wurde erfolgreich geändert. Auf Ihren anderen Geräten wurden Sie abgemeldet.",
     "confirmationLinkSent": "Bestätigungslink gesendet",
     "confirmationLinkDescription": "Bitte überprüfen Sie Ihre neue E-Mail-Adresse für den Bestätigungslink.",
     "deletionRequestedTitle": "Löschantrag übermittelt",

@@ -1,5 +1,6 @@
 import * as client from 'openid-client';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { storage } from '../storage';
 import type { User } from '@shared/schema';
 import { getBaseUrl } from '../utils/baseUrl';
@@ -241,7 +242,9 @@ export const authService = {
   },
 
   async initiateKeycloakLogin(req: any): Promise<{ authUrl: string; codeVerifier: string; state: string }> {
-    const state = Math.random().toString(36).substring(7);
+    // 32 bytes from the crypto generator: the state binds the callback to the
+    // browser that started the sign-in and must not be guessable.
+    const state = randomBytes(32).toString('base64url');
     const result = await this.getKeycloakAuthUrl(state);
     if (!result) {
       throw new Error('Keycloak not configured');

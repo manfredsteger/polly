@@ -1,6 +1,7 @@
 import { TestDatabaseSafetyError } from '../lib/testDatabaseSafety';
 import { Router } from "express";
 import { storage } from "../storage";
+import { restampSession } from "../lib/session";
 import bcrypt from "bcryptjs";
 import { requireAdmin, loginRateLimiter } from "./common";
 import { authService } from "../services/authService";
@@ -306,7 +307,10 @@ router.post('/users/:id/set-password', requireAdmin, async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    await storage.updateUser(userId, { passwordHash });
+    const updatedUser = await storage.updateUser(userId, { passwordHash });
+    // Every session of that account ends. An administrator who set their own
+    // password this way keeps the browser they did it in.
+    await restampSession(req, updatedUser);
 
     res.json({ success: true, message: 'Passwort wurde aktualisiert' });
   } catch (error) {
@@ -325,7 +329,10 @@ router.post('/users/:id/reset-mfa', requireAdmin, async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'Benutzer nicht gefunden' });
     }
-    await storage.updateUser(userId, { totpSecret: null, totpEnabled: false, mfaRequired: false });
+    const updatedUser = await storage.updateUser(userId, { totpSecret: null, totpEnabled: false, mfaRequired: false });
+    // As with set-password: the account's sessions end, the acting browser of
+    // an administrator who reset their own second factor stays.
+    await restampSession(req, updatedUser);
     res.json({ success: true, message: 'MFA wurde zurückgesetzt' });
   } catch (error) {
     console.error('Admin reset MFA error:', error);

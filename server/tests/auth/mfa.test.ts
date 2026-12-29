@@ -558,18 +558,14 @@ describe('MFA - Admin policy blocks self-disable', () => {
     const origSettings = await storage.getCustomizationSettings();
     origMfa = origSettings.mfa;
 
-    // Login as admin FIRST — before MFA is enabled, so no TOTP challenge
-    // This gives us a properly established session (session.userId is set)
-    testAgent = await loginAsAdmin(app);
-
     // Get admin ID and save current MFA state for cleanup
     const adminUser = await storage.getUserByUsername(ADMIN_USERNAME);
     adminUserId = adminUser?.id ?? null;
     origAdminTotpEnabled = adminUser?.totpEnabled ?? false;
     origAdminTotpSecret = adminUser?.totpSecret ?? null;
 
-    // Enable MFA directly in storage AFTER login (so the existing session stays valid,
-    // but any future login would require TOTP)
+    // Enable MFA directly in storage; this ends every admin session opened
+    // before, so the admin signs in with the second factor afterwards.
     totpSecret = generateTotpSecret();
     if (adminUserId) {
       await storage.updateUser(adminUserId, {
@@ -581,6 +577,16 @@ describe('MFA - Admin policy blocks self-disable', () => {
 
     // Activate admin MFA policy — now admins must not be able to self-disable
     await storage.setCustomizationSettings({ mfa: { adminMfaRequired: true } });
+
+    testAgent = request.agent(app);
+    const login = await testAgent
+      .post('/api/v1/auth/login')
+      .send({ usernameOrEmail: ADMIN_USERNAME, password: ADMIN_PASSWORD });
+    expect(login.body.requiresMfa).toBe(true);
+    const validate = await testAgent
+      .post('/api/v1/auth/mfa/validate')
+      .send({ token: generateTotpForTest(totpSecret) });
+    expect(validate.status).toBe(200);
   });
 
   afterAll(async () => {

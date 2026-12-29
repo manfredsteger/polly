@@ -24,6 +24,7 @@ import {
   getEffectiveAdminMfaRequired,
   requiresTotpChallenge,
 } from "../lib/mfaPolicy";
+import { beginSecondFactorStep, restampSession, signInSession } from "../lib/session";
 
 const router = Router();
 
@@ -43,7 +44,9 @@ router.get('/me', async (req, res) => {
     const user = req.tokenUser || await storage.getUser(userId);
     if (!user) {
       if (req.session?.userId) {
-        req.session.destroy(() => {});
+        // Answer only once the session is gone from the store: the browser's
+        // next request must not find it again.
+        await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
       }
       return res.json({ user: null });
     }
@@ -323,39 +326,28 @@ router.post('/login', async (req, res) => {
 
     if (mfaRequiredForThisUser) {
       // MFA configured → pending step
-      req.session.regenerate((err) => {
-        if (err) return res.status(500).json({ error: 'Interner Fehler' });
-        req.session.pendingMfaUserId = user.id;
-        req.session.save((saveErr) => {
-          if (saveErr) return res.status(500).json({ error: 'Interner Fehler' });
-          return res.json({ requiresMfa: true });
-        });
-      });
+      try {
+        await beginSecondFactorStep(req, user);
+      } catch {
+        return res.status(500).json({ error: 'Interner Fehler' });
+      }
+      return res.json({ requiresMfa: true });
     } else if (user.provider === 'local' && (user.mfaRequired || (user.role === 'admin' && adminMfaRequired))) {
       // User without MFA but policy requires it (per-user flag or admin-wide policy) → force setup
-      req.session.regenerate((err) => {
-        if (err) return res.status(500).json({ error: 'Interner Fehler' });
-        req.session.pendingMfaUserId = user.id;
-        req.session.save((saveErr) => {
-          if (saveErr) return res.status(500).json({ error: 'Interner Fehler' });
-          return res.json({ requiresMfaSetup: true });
-        });
-      });
+      try {
+        await beginSecondFactorStep(req, user);
+      } catch {
+        return res.status(500).json({ error: 'Interner Fehler' });
+      }
+      return res.json({ requiresMfaSetup: true });
     } else {
-      req.session.regenerate((regenerateErr) => {
-        if (regenerateErr) {
-          console.error('Session regenerate error:', regenerateErr);
-          return res.status(500).json({ error: 'Interner Fehler' });
-        }
-        req.session.userId = user.id;
-        req.session.save((err) => {
-          if (err) {
-            console.error('Session save error:', err);
-            return res.status(500).json({ error: 'Interner Fehler' });
-          }
-          res.json({ user: authService.sanitizeUser(user) });
-        });
-      });
+      try {
+        await signInSession(req, user);
+      } catch (sessionErr) {
+        console.error('Session sign-in error:', sessionErr);
+        return res.status(500).json({ error: 'Interner Fehler' });
+      }
+      res.json({ user: authService.sanitizeUser(user) });
     }
   } catch (error) {
     // Validation errors are expected for missing/invalid fields,
@@ -426,20 +418,13 @@ router.post('/register', registrationRateLimiter, async (req, res) => {
       console.error('Failed to create verification token or send welcome email:', emailError);
     }
 
-    req.session.regenerate((regenerateErr) => {
-      if (regenerateErr) {
-        console.error('Session regenerate error:', regenerateErr);
-        return res.status(500).json({ error: 'Interner Fehler' });
-      }
-      req.session.userId = user.id;
-      req.session.save((err) => {
-        if (err) {
-          console.error('Session save error:', err);
-          return res.status(500).json({ error: 'Interner Fehler' });
-        }
-        res.json({ user: authService.sanitizeUser(user) });
-      });
-    });
+    try {
+      await signInSession(req, user);
+    } catch (sessionErr) {
+      console.error('Session sign-in error:', sessionErr);
+      return res.status(500).json({ error: 'Interner Fehler' });
+    }
+    res.json({ user: authService.sanitizeUser(user) });
   } catch (error) {
     // Validation errors should not be logged as server errors;
     // they are expected when input is invalid.
@@ -702,7 +687,9 @@ router.post('/change-password', requireAuth, async (req, res) => {
     if (user.isInitialAdmin) {
       updateData.isInitialAdmin = false;
     }
-    await storage.updateUser(user.id, updateData);
+    const updatedUser = await storage.updateUser(user.id, updateData);
+    // This browser stays signed in; every other session of the account ends.
+    await restampSession(req, updatedUser);
 
     // Send notification email
     emailService.sendPasswordChangedEmail(user.email, user.name, getRequestLanguage(req))
@@ -872,7 +859,6 @@ router.get('/keycloak/callback', async (req, res) => {
     }
 
     // Clear Keycloak session data and regenerate session to prevent fixation
-    const keycloakUserId = user.id;
     const keycloakReturnTo =
       typeof req.session.keycloakReturnTo === 'string' &&
       req.session.keycloakReturnTo.startsWith('/') &&
@@ -889,33 +875,17 @@ router.get('/keycloak/callback', async (req, res) => {
         ? '/anmelden?mfa=verify'
         : `/anmelden?mfa=verify&redirect=${encodeURIComponent(keycloakReturnTo)}`;
 
-    req.session.regenerate((err) => {
-      if (err) {
-        console.error('Session regeneration error:', err);
-        return res.redirect('/?error=session_error');
-      }
-
+    try {
       if (requiresMfaChallenge) {
-        req.session.pendingMfaUserId = keycloakUserId;
-        return req.session.save((saveErr) => {
-          if (saveErr) {
-            console.error('Session save error:', saveErr);
-            return res.redirect('/?error=session_error');
-          }
-          return res.redirect(mfaLoginUrl);
-        });
+        await beginSecondFactorStep(req, user);
+      } else {
+        await signInSession(req, user, { markActivity: true });
       }
-
-      req.session.userId = keycloakUserId;
-      req.session.lastActivity = Date.now();
-      req.session.save((saveErr) => {
-        if (saveErr) {
-          console.error('Session save error:', saveErr);
-          return res.redirect('/?error=session_error');
-        }
-        res.redirect(keycloakReturnTo);
-      });
-    });
+    } catch (sessionErr) {
+      console.error('Session sign-in error:', sessionErr);
+      return res.redirect('/?error=session_error');
+    }
+    res.redirect(requiresMfaChallenge ? mfaLoginUrl : keycloakReturnTo);
   } catch (error) {
     console.error('Keycloak callback error:', error);
     res.redirect('/?error=auth_error');
@@ -983,26 +953,17 @@ router.post('/mfa/setup-confirm', async (req, res) => {
       return res.status(400).json({ error: 'Ungültiger TOTP-Code' });
     }
 
-    await storage.updateUser(userId, { totpSecret: secret, totpEnabled: true, mfaRequired: false });
+    const updatedUser = await storage.updateUser(userId, { totpSecret: secret, totpEnabled: true, mfaRequired: false });
     delete (req.session as any).pendingTotpSecret;
 
     // If this was a forced-setup flow (admin must configure MFA), complete login now
     if (!req.session.userId && req.session.pendingMfaUserId) {
-      const setupUserId = req.session.pendingMfaUserId;
-      await new Promise<void>((resolve, reject) =>
-        req.session.regenerate((err) => (err ? reject(err) : resolve()))
-      );
-      req.session.userId = setupUserId;
-      await new Promise<void>((resolve, reject) =>
-        req.session.save((err) => (err ? reject(err) : resolve()))
-      );
-      const updatedUser = await storage.getUser(setupUserId);
-      return res.json({ success: true, user: updatedUser ? authService.sanitizeUser(updatedUser) : null });
+      await signInSession(req, updatedUser);
+      return res.json({ success: true, user: authService.sanitizeUser(updatedUser) });
     }
 
-    await new Promise<void>((resolve, reject) =>
-      req.session.save((err) => (err ? reject(err) : resolve()))
-    );
+    // This browser stays signed in; every other session of the account ends.
+    await restampSession(req, updatedUser);
     return res.json({ success: true });
   } catch {
     return res.status(500).json({ error: 'Interner Fehler' });
@@ -1056,13 +1017,7 @@ router.post('/mfa/validate', async (req, res) => {
     await loginRateLimiter.recordSuccessfulLogin(mfaRateLimitKey, clientIp);
 
     // Complete the login
-    await new Promise<void>((resolve, reject) =>
-      req.session.regenerate((err) => (err ? reject(err) : resolve()))
-    );
-    req.session.userId = user.id;
-    await new Promise<void>((resolve, reject) =>
-      req.session.save((err) => (err ? reject(err) : resolve()))
-    );
+    await signInSession(req, user);
 
     return res.json({ user: authService.sanitizeUser(user) });
   } catch {
@@ -1109,7 +1064,9 @@ router.post('/mfa/disable', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'TOTP-Code oder Passwort erforderlich' });
     }
 
-    await storage.updateUser(userId!, { totpSecret: null, totpEnabled: false, lastUsedTotpToken: null });
+    const updatedUser = await storage.updateUser(userId!, { totpSecret: null, totpEnabled: false, lastUsedTotpToken: null });
+    // This browser stays signed in; every other session of the account ends.
+    await restampSession(req, updatedUser);
     return res.json({ success: true });
   } catch {
     return res.status(500).json({ error: 'Interner Fehler' });

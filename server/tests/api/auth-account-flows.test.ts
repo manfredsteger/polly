@@ -166,8 +166,10 @@ describe('Auth account flows', () => {
       expect((await sso.agent.post('/api/v1/auth/change-password').send({ currentPassword: 'a', newPassword: 'b' })).body.error)
         .toContain('lokale Konten');
 
+      // A local account without a password hash has no session of its own (the
+      // session check ends it); the route sees such an account through getUser.
       const noPw = await newUser();
-      await storage.updateUser(noPw.id, { passwordHash: null } as any);
+      vi.spyOn(storage, 'getUser').mockResolvedValueOnce({ ...(await storage.getUser(noPw.id))!, passwordHash: null });
       expect((await noPw.agent.post('/api/v1/auth/change-password').send({ currentPassword: 'a', newPassword: 'b' })).body.error)
         .toBe('Kein Passwort gesetzt');
     });
@@ -203,7 +205,7 @@ describe('Auth account flows', () => {
 
     it('rejects accounts without password authentication', async () => {
       const user = await newUser();
-      await storage.updateUser(user.id, { passwordHash: null } as any);
+      vi.spyOn(storage, 'getUser').mockResolvedValueOnce({ ...(await storage.getUser(user.id))!, passwordHash: null });
       const res = await user.agent.post('/api/v1/auth/request-email-change').send({ newEmail: 'x-cov@test.example', password: 'a' });
       expect(res.body.error).toBe('Passwort-Authentifizierung nicht verfügbar');
     });

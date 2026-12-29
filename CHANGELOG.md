@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `GET /api/v1/auth/me` answers a session whose account no longer exists only after the session is removed from the store. Before, the answer could come first, and a request sent right after it could still find the session.
+
+### Changed
+- Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
+
+## [0.1.0-beta.12] - 2026-12-29
+
+Security release for every version from 0.1.0-beta.1 to 0.1.0-beta.11. Updating is recommended. After the update everybody signs in once.
+
+### Security
+- **Changing the password or the second factor now ends the account's other sessions.** In every version up to 0.1.0-beta.11 a session that was already open stayed valid after the password was changed by the user, by a mailed reset link or by an administrator, and after the second factor was switched on, switched off or reset. A session that somebody else had got hold of therefore survived the very step meant to lock them out, for as long as it was used. A session is now bound to the credentials it was opened with and is checked on every request: when the password or the second factor changes, every other session of the account ends at its next request, and the browser that made the change stays signed in. A login that still waits for its second factor ends as well.
+- **A new password ends the links mailed before it.** A password-reset link, and a link that confirms a new e-mail address, stayed usable after the password had been changed another way. Whoever knew the old password could have kept such a link and used it afterwards. Both kinds of link are now invalid as soon as the account gets a new password.
+- **A session of a deleted account is refused** on every route. Before, some routes still answered it.
+
+### Changed
+- The profile page says that the other devices were signed out when the password was changed.
+- The session set-up (cookie, store, inactivity timeout, forced password change of the initial administrator) lives in `server/lib/session.ts` and is the same in the server and in the tests; `signInSession()` is the only place that signs a session in, and a test fails when another place does.
+
+### Deployment notes
+- **Everybody signs in once after the update.** Sessions opened before it carry no credential stamp and end at their next request. Nothing has to be configured, and there is no migration.
+- If you suspect that somebody had access to an account, change its password after the update: that ends every other session of the account and every link mailed before.
+
+### Documentation
+- `SECURITY.md`, `docs/ARCHITECTURE.md` and `docs/API-DOCUMENTATION.md` describe that sessions end when the credentials change.
+
 ## [0.1.0-beta.11] - 2026-12-23
 
 Security and maintenance release: three fixes for every version from 0.1.0-beta.1 to 0.1.0-beta.10, four further security gaps closed, and dependencies, base image and CI brought up to date. Updating is recommended. No new features and no database migration.
@@ -309,6 +335,7 @@ Security and maintenance release: three fixes for every version from 0.1.0-beta.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.0-beta.12 | 2026-12-29 | Security: a change of password or second factor ends the account's other sessions; a new password ends reset and e-mail change links mailed before |
 | 0.1.0-beta.11 | 2026-12-23 | Security and maintenance: e-mail change confirms the new address, vote lookup returns no votes, transcription access rules, localhost-only database port, dependency and base-image updates |
 | 0.1.0-beta.10 | 2026-11-09 | Security hardening: test mode off by default, PDF export escaping, vote ownership |
 | 0.1.0-beta.9 | 2026-08-25 | Generic OIDC / Authentik support via configurable issuer URL |
@@ -322,7 +349,8 @@ Security and maintenance release: three fixes for every version from 0.1.0-beta.
 
 ---
 
-[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...HEAD
+[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.12...HEAD
+[0.1.0-beta.12]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...v0.1.0-beta.12
 [0.1.0-beta.11]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...v0.1.0-beta.11
 [0.1.0-beta.10]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.9...v0.1.0-beta.10
 [0.1.0-beta.9]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.8...v0.1.0-beta.9

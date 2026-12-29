@@ -7,13 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `GET /api/v1/auth/me` answers a session whose account no longer exists only after the session is removed from the store. Before, the answer could come first, and a request sent right after it could still find the session.
+
+### Changed
+- Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
+
+## [0.1.0-beta.12] - 2026-12-29
+
+Security release for every version from 0.1.0-beta.1 to 0.1.0-beta.11. Updating is recommended. After the update everybody signs in once.
+
+### Security
+- **Changing the password or the second factor now ends the account's other sessions.** In every version up to 0.1.0-beta.11 a session that was already open stayed valid after the password was changed by the user, by a mailed reset link or by an administrator, and after the second factor was switched on, switched off or reset. A session that somebody else had got hold of therefore survived the very step meant to lock them out, for as long as it was used. A session is now bound to the credentials it was opened with and is checked on every request: when the password or the second factor changes, every other session of the account ends at its next request, and the browser that made the change stays signed in. A login that still waits for its second factor ends as well.
+- **A new password ends the links mailed before it.** A password-reset link, and a link that confirms a new e-mail address, stayed usable after the password had been changed another way. Whoever knew the old password could have kept such a link and used it afterwards. Both kinds of link are now invalid as soon as the account gets a new password.
+- **A session of a deleted account is refused** on every route. Before, some routes still answered it.
+
+### Changed
+- The profile page says that the other devices were signed out when the password was changed.
+- The session set-up (cookie, store, inactivity timeout, forced password change of the initial administrator) lives in `server/lib/session.ts` and is the same in the server and in the tests; `signInSession()` is the only place that signs a session in, and a test fails when another place does.
+
+### Deployment notes
+- **Everybody signs in once after the update.** Sessions opened before it carry no credential stamp and end at their next request. Nothing has to be configured, and there is no migration.
+- If you suspect that somebody had access to an account, change its password after the update: that ends every other session of the account and every link mailed before.
+
+### Documentation
+- `SECURITY.md`, `docs/ARCHITECTURE.md` and `docs/API-DOCUMENTATION.md` describe that sessions end when the credentials change.
+
 ## [0.1.0-beta.11] - 2026-12-23
 
-Security and maintenance release: two fixes for every version from 0.1.0-beta.1 to 0.1.0-beta.10, four further security gaps closed, and dependencies, base image and CI brought up to date. Updating is recommended. No new features and no database migration.
+Security and maintenance release: three fixes for every version from 0.1.0-beta.1 to 0.1.0-beta.10, four further security gaps closed, and dependencies, base image and CI brought up to date. Updating is recommended. No new features and no database migration.
 
 ### Security
 - **Changing the e-mail address of an account now confirms the new address.** The confirmation link was sent to the account's current address instead of the new one, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. A signed-in user could therefore make any address that was not yet registered the address of their account without having access to it. Polly ties votes and sign-ups to the address: the polls in which that address had voted then appeared under "My polls" of the account, the chosen dates in its calendar feed, and the account could vote under the address, and the owner of the address was told to sign in when voting or creating a poll with it. The link now goes to the new address only. Address changes that were confirmed in the past can be listed in the database: `SELECT user_id, new_email, used_at FROM email_change_tokens WHERE used_at IS NOT NULL ORDER BY used_at;`
 - **The vote lookup by e-mail address no longer returns votes.** `POST /api/v1/polls/:token/votes-by-email`, which the voting page calls to see whether an address has already been used, answered with the votes of any address it was asked about: the chosen options, the name and the comment. Anyone who had the link of a poll and knew an address could read them, also in a poll whose results are visible to the organiser only, in every version from 0.1.0-beta.1 to 0.1.0-beta.10. The route now answers `{ "hasVoted": true }` or `{ "hasVoted": false }` and nothing else. On a sign-up list, a guest whose address already holds sign-ups is pointed to the private link instead of seeing those sign-ups loaded into the form. Changing or withdrawing a vote was not affected: that has required the account or the private link since 0.1.0-beta.10.
+- **The request log no longer contains tokens or parts of answers.** For every API request Polly writes one line to the container log. In every version from 0.1.0-beta.1 to 0.1.0-beta.10 that line held the path as it came and the start of the JSON answer, cut at 80 characters. For an organiser route that is 54 or 55 of the 64 characters of the poll's admin token, for the page behind a private edit link up to 56 of the 64 characters of the edit token, and for short paths the start of an answer, which can be a name or an e-mail address. The line is now method, path, status code and duration, with the path written as the pattern of its route (`GET /api/v1/polls/admin/:token 200 in 12ms`), and the answer is not read. Three rarer lines wrote a complete token or a name and no longer do: the line for a redirected old path (`/api/polls/…` without `v1`), the error log, which wrote the path of a failed request as it came, and the lines of live voting, which named voters and the token of the poll. Logs written by earlier versions still hold these values; treat them, and copies in log collectors and backups, like other files with personal data.
 - **Voice transcription follows the AI access rules.** `POST /api/v1/ai/transcribe` accepted uploads of up to 100 MB from anyone, without login, quota or rate limit, and forwarded them to the configured AI provider. It now applies the same checks as AI poll creation (feature enabled, role or guest access allowed, hourly quota not used up) plus a limit of 10 transcriptions per minute and client. Both run before the upload is read. Only audio files up to 25 MB are accepted; larger files get `413`, other file types `400`.
 - **Bundled PostgreSQL and ClamAV are no longer published on all network interfaces.** `docker-compose.yml` bound the database port to `0.0.0.0` with the default password `polly_secret`, and ClamAV (which has no authentication) likewise. Both are now published on `127.0.0.1` only. `POSTGRES_BIND_ADDRESS` restores the old database behaviour when another host must connect.
 - **Startup warning for an unsafe `SESSION_SECRET`.** With `NODE_ENV=production`, Polly logs `[SECURITY]` when the secret is missing, shorter than 32 characters or one of the public defaults from this repository (including the zero-config Compose default). The secret is not replaced automatically, because that would sign every user out and make returning guests unrecognisable for their earlier votes.
@@ -39,6 +66,7 @@ Security and maintenance release: two fixes for every version from 0.1.0-beta.1 
 
 ### Documentation
 - README: states the problem Polly solves up front, with six feature lines and quick links; optional settings collapsed; outdated versions, ports, commands and API paths corrected.
+- README: the two recordings and the three screenshots of the admin area that the README shows are back, taken anew at a local instance with example data.
 - CONTRIBUTING: branch strategy now matches the GitLab/GitHub workflow (branch from `main`, PR against `main`).
 - DOCKERHUB: version examples updated.
 - RELEASING: checklist reminds to update version strings in README and DOCKERHUB.
@@ -307,6 +335,7 @@ Security and maintenance release: two fixes for every version from 0.1.0-beta.1 
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.0-beta.12 | 2026-12-29 | Security: a change of password or second factor ends the account's other sessions; a new password ends reset and e-mail change links mailed before |
 | 0.1.0-beta.11 | 2026-12-23 | Security and maintenance: e-mail change confirms the new address, vote lookup returns no votes, transcription access rules, localhost-only database port, dependency and base-image updates |
 | 0.1.0-beta.10 | 2026-11-09 | Security hardening: test mode off by default, PDF export escaping, vote ownership |
 | 0.1.0-beta.9 | 2026-08-25 | Generic OIDC / Authentik support via configurable issuer URL |
@@ -320,7 +349,8 @@ Security and maintenance release: two fixes for every version from 0.1.0-beta.1 
 
 ---
 
-[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...HEAD
+[Unreleased]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.12...HEAD
+[0.1.0-beta.12]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.11...v0.1.0-beta.12
 [0.1.0-beta.11]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.10...v0.1.0-beta.11
 [0.1.0-beta.10]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.9...v0.1.0-beta.10
 [0.1.0-beta.9]: https://github.com/manfredsteger/polly/compare/v0.1.0-beta.8...v0.1.0-beta.9

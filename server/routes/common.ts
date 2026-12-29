@@ -32,6 +32,8 @@ declare global {
     interface Request {
       tokenUserId?: number;
       tokenUser?: User;
+      /** The account of the signed-in session, loaded once by the session store (server/lib/session.ts). */
+      sessionAccount?: User;
       isTestMode?: boolean;
     }
   }

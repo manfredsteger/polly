@@ -74,6 +74,7 @@ Polly is a **self-hosted polling and scheduling platform** that supports three d
 - **ClamAV integration** for file upload scanning (optional)
 - **SSRF protection** on logo URL fetching for email embedding
 - **Session fixation prevention** via session regeneration on login/register
+- **Sessions bound to the credentials**: a session carries a stamp of password hash and second factor; when either changes, the account's other sessions end at their next request (`server/lib/session.ts`)
 - **Generic error messages** (no `error.message` leaks to client)
 - **Cache-Control `no-store`** on all API responses
 - **Force-password-change** for default admin credentials

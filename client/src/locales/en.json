@@ -639,7 +639,7 @@
     "profileUpdatedDescription": "Your changes have been saved.",
     "profileUpdateError": "Could not update profile.",
     "passwordChanged": "Password Changed",
-    "passwordChangedDescription": "Your password has been successfully changed.",
+    "passwordChangedDescription": "Your password has been successfully changed. You have been signed out on your other devices.",
     "confirmationLinkSent": "Confirmation Link Sent",
     "confirmationLinkDescription": "Please check your new email address for the confirmation link.",
     "deletionRequestedTitle": "Deletion Request Submitted",

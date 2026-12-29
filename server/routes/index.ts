@@ -8,6 +8,7 @@ import { storage } from "../storage";
 import bcrypt from "bcryptjs";
 import type { User } from "@shared/schema";
 import { API_VERSION, API_BASE, requireAuth, testModeMiddleware } from "./common";
+import { loggedPath } from "../lib/requestLog";
 
 import authRouter from "./auth";
 import pollsRouter from "./polls";
@@ -254,7 +255,8 @@ export function registerRoutes(app: Express): Server {
     const newPath = `${API_BASE}${req.path}`;
     const queryString = req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '';
     
-    console.log(`[API Redirect] ${req.method} /api${req.path} -> ${newPath}`);
+    // Written like the request log (server/lib/requestLog.ts): an old path can hold the token of a poll.
+    console.log(`[API Redirect] ${req.method} ${loggedPath(`/api${req.path}`)} -> ${loggedPath(newPath)}`);
     
     res.redirect(308, `${newPath}${queryString}`);
   });

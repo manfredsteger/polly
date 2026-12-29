@@ -1,9 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
-import session from "express-session";
-import createMemoryStore from "memorystore";
-import connectPgSimple from "connect-pg-simple";
 import cookieParser from "cookie-parser";
-import pg from "pg";
 import { registerRoutes } from "./routes/index";
 import { setupVite, serveStatic, log } from "./vite";
 import { liveVotingService } from "./services/liveVotingService";
@@ -14,9 +10,8 @@ import { getBaseUrl, warnIfLocalhostInProduction } from "./utils/baseUrl";
 import { shouldUseSecureCookies } from "./utils/sessionConfig";
 import { logTestModeStatus } from "./lib/testMode";
 import { logSessionSecretStatus } from "./lib/sessionSecret";
-
-const MemoryStore = createMemoryStore(session);
-const PgSession = connectPgSimple(session);
+import { requestLog } from "./lib/requestLog";
+import { createSessionStore, installSessions } from "./lib/session";
 
 const app = express();
 
@@ -112,46 +107,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Session cookie configuration
-// On Replit and other proxied environments, cookies must be secure (HTTPS only)
-// When not proxied (local dev), allow non-secure cookies for HTTP testing
-
-// Use PostgreSQL session store for production persistence
-// Falls back to MemoryStore only if DATABASE_URL is not configured
-const createSessionStore = () => {
-  if (process.env.DATABASE_URL) {
-    const pool = new pg.Pool({
-      connectionString: process.env.DATABASE_URL,
-    });
-    console.log('Session store: PostgreSQL (persistent)');
-    return new PgSession({
-      pool,
-      tableName: 'session',
-      createTableIfMissing: true,
-      pruneSessionInterval: 60 * 15, // Prune every 15 minutes
-    });
-  }
-  console.log('Session store: MemoryStore (non-persistent - sessions lost on restart)');
-  return new MemoryStore({
-    checkPeriod: 86400000,
-  });
-};
-
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'polly-dev-secret-key-change-in-production',
-  resave: false,
-  saveUninitialized: false,
-  name: 'polly.sid',
-  cookie: {
-    secure: useSecureCookies,
-    httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: 'lax',
-    path: '/',
-  },
-  store: createSessionStore(),
-}));
-
 app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -161,101 +116,17 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(async (req, res, next) => {
-  if (!req.session?.userId) return next();
-
-  const now = Date.now();
-
-  try {
-    const { storage } = await import('./storage');
-
-    if (req.session.lastActivity) {
-      const setting = await storage.getSetting('session_timeout_settings');
-      const config = setting?.value as { enabled?: boolean; adminTimeoutMinutes?: number; managerTimeoutMinutes?: number; userTimeoutMinutes?: number } | null;
-
-      if (config?.enabled) {
-        const user = await storage.getUser(req.session.userId);
-        if (user) {
-          let timeoutMs: number;
-          if (user.role === 'admin') {
-            timeoutMs = (config.adminTimeoutMinutes || 480) * 60 * 1000;
-          } else if (user.role === 'manager') {
-            timeoutMs = (config.managerTimeoutMinutes || 240) * 60 * 1000;
-          } else {
-            timeoutMs = (config.userTimeoutMinutes || 60) * 60 * 1000;
-          }
-
-          const elapsed = now - req.session.lastActivity;
-          if (elapsed > timeoutMs) {
-            return req.session.destroy((err) => {
-              if (err) console.error('Session timeout destroy error:', err);
-              res.status(401).json({ error: 'Session abgelaufen', code: 'SESSION_EXPIRED' });
-            });
-          }
-        }
-      }
-    }
-
-    req.session.lastActivity = now;
-  } catch (err) {
-    console.error('Session timeout middleware error:', err);
-  }
-
-  next();
+// Session cookie, store (PostgreSQL when DATABASE_URL is set) and the
+// middlewares that read a signed-in session: see server/lib/session.ts.
+installSessions(app, {
+  secret: process.env.SESSION_SECRET || 'polly-dev-secret-key-change-in-production',
+  secure: useSecureCookies,
+  store: createSessionStore(),
 });
 
-app.use(async (req, res, next) => {
-  if (!req.session?.userId) return next();
-  if (!req.path.startsWith('/api/')) return next();
-
-  const allowedPaths = ['/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/change-password'];
-  if (allowedPaths.some(p => req.path === p)) return next();
-
-  try {
-    const { storage } = await import('./storage');
-    const user = await storage.getUser(req.session.userId);
-    if (user?.isInitialAdmin) {
-      return res.status(403).json({
-        error: 'Passwortänderung erforderlich',
-        code: 'PASSWORD_CHANGE_REQUIRED',
-      });
-    }
-  } catch (err) {
-    console.error('Force password change middleware error:', err);
-  }
-
-  next();
-});
-
-app.use((req, res, next) => {
-  const start = Date.now();
-  const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  const originalResJson = res.json;
-  res.json = function (bodyJson, ...args) {
-    capturedJsonResponse = bodyJson;
-    return originalResJson.apply(res, [bodyJson, ...args]);
-  };
-
-  res.on("finish", () => {
-    const duration = Date.now() - start;
-    if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
-      }
-
-      log(logLine);
-    }
-  });
-
-  next();
-});
+// One line per API request: method, path, status code, duration. The path is
+// written as the pattern of its route, without tokens, and nothing of the answer.
+app.use(requestLog(log));
 
 (async () => {
   const server = await registerRoutes(app);

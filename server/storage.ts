@@ -269,13 +269,20 @@ export class DatabaseStorage implements IStorage {
       const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
       return user;
     }
-    // A new password ends every reset link mailed before it, whichever way it was set.
+    // A new password ends every link mailed before it, whichever way it was set:
+    // the reset links, and the links that confirm a new e-mail address (whoever
+    // knew the old password could have asked for one and kept it).
     return await db.transaction(async (tx) => {
       const [user] = await tx.update(users).set(updates).where(eq(users.id, id)).returning();
+      const usedAt = new Date();
       await tx
         .update(passwordResetTokens)
-        .set({ usedAt: new Date() })
+        .set({ usedAt })
         .where(and(eq(passwordResetTokens.userId, id), isNull(passwordResetTokens.usedAt)));
+      await tx
+        .update(emailChangeTokens)
+        .set({ usedAt })
+        .where(and(eq(emailChangeTokens.userId, id), isNull(emailChangeTokens.usedAt)));
       return user;
     });
   }

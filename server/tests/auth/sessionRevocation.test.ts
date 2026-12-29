@@ -204,6 +204,19 @@ describe('Sessions end when the credentials of the account change', () => {
       expect((await admin.get('/api/v1/admin/users')).status).toBe(200);
     });
 
+    it('an administrator who sets their own password through the admin route stays signed in; their other session ends', async () => {
+      const account = await createAccount({ role: 'admin' });
+      const acting = await signIn(account);
+      const other = await signIn(account);
+
+      const res = await acting.agent.post(`/api/v1/admin/users/${account.id}/set-password`).send({ password: NEW_PASSWORD });
+      expect(res.status).toBe(200);
+
+      await expectSignedIn(acting, account);
+      expect((await acting.agent.get('/api/v1/admin/users')).status).toBe(200);
+      await expectSignedOut(other);
+    });
+
     it('a change of one account signs nobody of another account out', async () => {
       const changing = await createAccount();
       const bystander = await createAccount();
@@ -261,6 +274,21 @@ describe('Sessions end when the credentials of the account change', () => {
       await expectSignedOut(first);
       await expectSignedOut(second);
       expect((await admin.get('/api/v1/admin/users')).status).toBe(200);
+    });
+  });
+
+  describe('second factor, reset by an administrator for their own account', () => {
+    it('keeps the acting session and signs the other one out', async () => {
+      const account = await createAccount({ role: 'admin' });
+      const secret = await enableMfa(account);
+      const acting = await signInWithMfa(account, secret);
+      const other = await signInWithMfa(account, secret);
+
+      const res = await acting.agent.post(`/api/v1/admin/users/${account.id}/reset-mfa`).send({});
+      expect(res.status).toBe(200);
+
+      await expectSignedIn(acting, account);
+      await expectSignedOut(other);
     });
   });
 
@@ -326,6 +354,49 @@ describe('Sessions end when the credentials of the account change', () => {
     });
   });
 
+  describe('links that confirm a new e-mail address', () => {
+    // Whoever knew the old password could have asked for a new address and kept
+    // the link: confirmed after the password changed, it would hand the account
+    // over (new address, then "forgot password").
+    it('a link requested before the password changed no longer works', async () => {
+      const account = await createAccount();
+      const owner = await signIn(account);
+      const links: string[] = [];
+      vi.spyOn(emailService, 'sendEmailChangeConfirmation').mockImplementation(async (details: { confirmLink: string }) => {
+        links.push(details.confirmLink);
+      });
+      const newEmail = `sess-new-${nanoid(8).toLowerCase().replace(/[^a-z0-9]/g, 'x')}@example.com`;
+      const asked = await owner.agent.post('/api/v1/auth/request-email-change').send({ newEmail, password: PASSWORD });
+      expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+      const token = links[0].split('/').pop()!;
+
+      expect((await owner.agent.post('/api/v1/auth/change-password')
+        .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD })).status).toBe(200);
+
+      const res = await request(app).post('/api/v1/auth/confirm-email-change').send({ token });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Ungültiger oder abgelaufener Link');
+      expect((await storage.getUser(account.id))!.email).toBe(account.email);
+    });
+
+    it('a link still works while the password stays the same', async () => {
+      const account = await createAccount();
+      const owner = await signIn(account);
+      const links: string[] = [];
+      vi.spyOn(emailService, 'sendEmailChangeConfirmation').mockImplementation(async (details: { confirmLink: string }) => {
+        links.push(details.confirmLink);
+      });
+      const newEmail = `sess-new-${nanoid(8).toLowerCase().replace(/[^a-z0-9]/g, 'x')}@example.com`;
+      expect((await owner.agent.post('/api/v1/auth/request-email-change').send({ newEmail, password: PASSWORD })).status).toBe(200);
+
+      const res = await request(app).post('/api/v1/auth/confirm-email-change').send({ token: links[0].split('/').pop()! });
+      expect(res.status).toBe(200);
+      expect((await storage.getUser(account.id))!.email).toBe(newEmail);
+      // The address is no credential: the session stays.
+      expect(await guardedStatus(owner)).toBe(200);
+    });
+  });
+
   describe('sessions the store hands out', () => {
     it('a session without a stamp (opened before this check existed) is not accepted', async () => {
       const account = await createAccount();
@@ -381,6 +452,22 @@ describe('Sessions end when the credentials of the account change', () => {
       await expectSignedIn(browser, account);
       await expectSignedIn(browser, account);
       expect((await sessionRow(browser.sid))!.userId).toBe(account.id);
+    });
+
+    it('a browser whose first request with a refused cookie is the login itself is signed in by it', async () => {
+      const account = await createAccount();
+      const browser = await signIn(account);
+      await storage.updateUser(account.id, { passwordHash: await bcrypt.hash(NEW_PASSWORD, 4) } as any);
+
+      const res = await browser.agent.post('/api/v1/auth/login').send({ usernameOrEmail: account.username, password: NEW_PASSWORD });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      // The answer clears the refused cookie and sets the new one; the new one comes last and wins.
+      const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? []).filter(c => c.startsWith('polly.sid='));
+      expect(cookies.length).toBeGreaterThan(0);
+      expect(cookies[cookies.length - 1]).toMatch(/^polly\.sid=s%3A/);
+      expect(await guardedStatus(browser)).toBe(200);
+      expect(await signedInAs(browser)).toBe(account.id);
+      expect(await sessionRow(browser.sid)).toBeNull();
     });
 
     it('a refused session is removed from the store, its cookie is cleared and the request goes on as a visitor', async () => {

@@ -124,6 +124,7 @@ export const authService = {
   async initializeKeycloak(): Promise<boolean> {
     const config = getKeycloakConfig();
     if (!config) {
+      oidcConfig = null;
       console.log('Keycloak not configured - OIDC login disabled');
       return false;
     }
@@ -141,6 +142,22 @@ export const authService = {
 
   isKeycloakEnabled(): boolean {
     return oidcConfig !== null;
+  },
+
+  /** Sign-in through the provider is configured (whether or not its discovery succeeded). */
+  isKeycloakConfigured(): boolean {
+    return getKeycloakConfig() !== null;
+  },
+
+  /**
+   * What the check of a logout token needs: the discovery Polly loaded for
+   * sign-in (issuer, jwks_uri) and its own client. Null while sign-in through
+   * the provider is not available.
+   */
+  getLogoutTokenContext(): { configuration: client.Configuration; clientId: string } | null {
+    const config = getKeycloakConfig();
+    if (!oidcConfig || !config) return null;
+    return { configuration: oidcConfig, clientId: config.clientId };
   },
 
   getDisplayConfig(): {
@@ -332,6 +349,14 @@ export const authService = {
           user = await storage.updateUser(user.id, syncData);
         }
         await storage.updateUserLastLogin(user.id);
+      }
+
+      // The provider session this sign-in came from, for the back-channel
+      // logout and the sign-out with id_token_hint. An addition: a sign-in
+      // without it (no ID token string, no sid) goes on as before.
+      if (req && tokens.id_token) {
+        const sid = typeof claims.sid === 'string' && claims.sid !== '' ? claims.sid : undefined;
+        req.providerLogin = { sub: keycloakId, ...(sid ? { sid } : {}), idToken: tokens.id_token };
       }
 
       return user;

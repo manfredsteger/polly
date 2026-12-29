@@ -251,8 +251,8 @@ describe('The attack: a session that ended at the provider lives on in Polly', (
 
     expect((await sendLogoutToken(await provider.logoutToken({ sub: alex.identity.sub, sid: finishingSid }))).status).toBe(200);
     await expectSignedOut(signedIn);
-    // The session of the first sign-in (its stamp changed with the second factor) is gone anyway.
-    expect(await sessionRow(pending.sid)).toBeNull();
+    // The session of the first sign-in ended anyway when the second factor was switched on.
+    expect(await guardedStatus(pending)).toBe(401);
   });
 
   it('a request that is still running when the provider ends the session does not bring the session back', async () => {

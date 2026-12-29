@@ -9,6 +9,7 @@ import "express-session";
 import { AuthenticationError, AuthorizationError } from "../lib/errors";
 import { isValidHttpHttpsUrl } from "@shared/urlValidation";
 import { isValidTestModeHeader, TEST_MODE_HEADER } from "../lib/testMode";
+import type { ProviderLogin } from "../lib/session";
 export { asyncHandler } from "../lib/errorHandler";
 export * from "../lib/errors";
 
@@ -34,6 +35,8 @@ declare global {
       tokenUser?: User;
       /** The account of the signed-in session, loaded once by the session store (server/lib/session.ts). */
       sessionAccount?: User;
+      /** The provider session a sign-in through the identity provider came from, set by authService.handleKeycloakCallback. */
+      providerLogin?: ProviderLogin;
       isTestMode?: boolean;
     }
   }

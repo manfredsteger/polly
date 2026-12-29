@@ -875,11 +875,15 @@ router.get('/keycloak/callback', async (req, res) => {
         ? '/anmelden?mfa=verify'
         : `/anmelden?mfa=verify&redirect=${encodeURIComponent(keycloakReturnTo)}`;
 
+    // The provider session the sign-in came from (sub, sid, ID token), when
+    // handleKeycloakCallback had one: kept for the back-channel logout and the
+    // sign-out with id_token_hint. Without it the sign-in goes on as before.
+    const providerLogin = req.providerLogin;
     try {
       if (requiresMfaChallenge) {
-        await beginSecondFactorStep(req, user);
+        await beginSecondFactorStep(req, user, { providerLogin });
       } else {
-        await signInSession(req, user, { markActivity: true });
+        await signInSession(req, user, { markActivity: true, providerLogin });
       }
     } catch (sessionErr) {
       console.error('Session sign-in error:', sessionErr);

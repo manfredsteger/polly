@@ -1936,6 +1936,7 @@
       "backchannelLogoutUrlHint": "Beim Identity Provider im Client als „Backchannel logout URL“ eintragen und dort „Backchannel logout session required“ einschalten.",
       "backchannelStatus": "Aufrufe des Identity Providers",
       "backchannelNone": "Noch kein Aufruf empfangen.",
+      "backchannelStatusHint": "Polly kann nicht sehen, ob die Adresse beim Identity Provider eingetragen ist. Zum Prüfen dort eine Sitzung beenden: Danach steht hier ein angenommener Aufruf. Abgelehnte Aufrufe können von beliebigen Absendern stammen. Die Anmeldung funktioniert auch ohne diese Einstellung.",
       "backchannelLastAccepted": "Letzter angenommener Aufruf: {{time}} – {{outcome}}",
       "backchannelLastRefused": "Letzter abgelehnter Aufruf: {{time}} – {{reason}}",
       "backchannelOutcome": {

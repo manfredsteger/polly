@@ -90,6 +90,11 @@ async function renderPanel(language: Language, backchannelLogout: unknown) {
 
 afterEach(() => cleanup());
 
+const STATUS_HINT = {
+  de: /nicht sehen, ob die Adresse beim Identity Provider eingetragen ist.*Die Anmeldung funktioniert auch ohne diese Einstellung\./,
+  en: /cannot see whether the address is entered at the identity provider.*Signing in works without this setting\./,
+} as const;
+
 describe.each(['de', 'en'] as const)('Back-channel logout in the provider card (%s)', (language) => {
   it('shows the address to enter at the provider and that no call was received yet', async () => {
     const input = await renderPanel(language, { lastAccepted: null, lastRefused: null });
@@ -97,6 +102,8 @@ describe.each(['de', 'en'] as const)('Back-channel logout in the provider card (
     expect((input as HTMLInputElement).readOnly).toBe(true);
     expect(screen.getByText(EXPECTED[language].hint)).toBeTruthy();
     expect(screen.getByTestId('text-backchannel-none').textContent).toBe(EXPECTED[language].none);
+    // What the indicator can tell and what it cannot, and that signing in does not depend on it.
+    expect(screen.getByTestId('text-backchannel-hint').textContent).toMatch(STATUS_HINT[language]);
     expect(screen.queryByTestId('text-backchannel-accepted')).toBeNull();
     expect(screen.queryByTestId('text-backchannel-refused')).toBeNull();
   });

@@ -552,6 +552,7 @@ export function OIDCSettingsPanel({ onBack }: { onBack: () => void }) {
                         </p>
                       )}
                     </div>
+                    <p className="text-xs text-muted-foreground mt-2" data-testid="text-backchannel-hint">{t('admin.oidc.backchannelStatusHint')}</p>
                   </div>
                 </div>
               )}

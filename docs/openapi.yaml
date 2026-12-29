@@ -385,7 +385,7 @@ paths:
         alle des Kontos `sub`, dazu die Sessions des Kontos ohne gespeicherte
         `sid`). Kein Cookie, keine Herkunft: Beleg ist allein das signierte
         Logout-Token, geprüft gegen die veröffentlichten Schlüssel des Providers
-        (nur asymmetrische Verfahren, `iss`, `aud`, `iat` höchstens zwei Minuten
+        (nur asymmetrische Verfahren, `iss`, `aud`, `iat` höchstens fünf Minuten
         alt, `events` mit dem Back-Channel-Logout-Ereignis, `sid` oder `sub`,
         kein `nonce`). Eigene Begrenzung: 1200 Aufrufe je Adresse in 15 Minuten.
         Ohne konfigurierte Anmeldung über den Provider gibt es die Route nicht.

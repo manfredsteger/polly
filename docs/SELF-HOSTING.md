@@ -392,8 +392,8 @@ call the setting "back-channel logout URI" and "session required" (`sid`).
   provider's **server**; it carries no cookie and needs none.
 - Polly checks every logout token against the keys the provider publishes
   (`jwks_uri` of its discovery document): signature with an asymmetric
-  algorithm, issuer, audience (Polly's client ID), a fresh `iat` (two minutes,
-  so the clocks of both servers must be right), the back-channel logout event,
+  algorithm, issuer, audience (Polly's client ID), a fresh `iat` (five minutes,
+  so the clocks of both servers must be roughly right), the back-channel logout event,
   `sid` or `sub`, no `nonce`. Anything else is refused with `400`.
 - It has its own limit of 1200 calls per address in 15 minutes, enough for the
   burst a provider sends when an administrator signs everybody out.

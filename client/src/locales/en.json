@@ -1955,6 +1955,7 @@
       "backchannelLogoutUrlHint": "Enter it at the identity provider in the client as \"Backchannel logout URL\" and switch on \"Backchannel logout session required\" there.",
       "backchannelStatus": "Calls from the identity provider",
       "backchannelNone": "No call received yet.",
+      "backchannelStatusHint": "Polly cannot see whether the address is entered at the identity provider. To check, end a session there: an accepted call then appears here. Refused calls can come from any sender. Signing in works without this setting.",
       "backchannelLastAccepted": "Last accepted call: {{time}} – {{outcome}}",
       "backchannelLastRefused": "Last refused call: {{time}} – {{reason}}",
       "backchannelOutcome": {

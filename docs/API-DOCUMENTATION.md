@@ -137,7 +137,7 @@ Die Route gibt es nur, wenn die Anmeldung über den Provider konfiguriert ist.
 **Auth:** Keine Session, kein Cookie; Beleg ist das signierte Logout-Token.
 Geprüft wird nach Abschnitt 2.6: Signatur mit einem veröffentlichten Schlüssel
 des Providers (`jwks_uri`), nur asymmetrische Verfahren, `iss`, `aud` = Client
-von Polly, `iat` höchstens zwei Minuten alt, `events` mit
+von Polly, `iat` höchstens fünf Minuten alt, `events` mit
 `http://schemas.openid.net/event/backchannel-logout`, `sid` oder `sub`, kein
 `nonce`.
 

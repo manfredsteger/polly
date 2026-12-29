@@ -344,6 +344,17 @@ describe('Logout tokens that are refused: 400, nothing ended', () => {
     expect(JSON.stringify(bodies[0])).not.toMatch(/signature|issuer|audience|nonce|iat|events|sid|sub/i);
   });
 
+  it('a token four minutes old is still accepted, one six minutes old is not: clocks may drift', async () => {
+    const kim = person();
+    const kimsBrowser = await signInThroughProvider(kim);
+    const kimsSession = { sub: kim.identity.sub, sid: kim.identity.sid };
+    const now = Math.floor(Date.now() / 1000);
+    expect((await sendLogoutToken(await provider.logoutToken({ ...kimsSession, iat: now - 6 * 60 }))).status).toBe(400);
+    await expectSignedIn(kimsBrowser, kim);
+    expect((await sendLogoutToken(await provider.logoutToken({ ...kimsSession, iat: now - 4 * 60 }))).status).toBe(200);
+    await expectSignedOut(kimsBrowser);
+  });
+
   it('a valid token for this session still ends it afterwards', async () => {
     expect((await sendLogoutToken(await provider.logoutToken(target()))).status).toBe(200);
     await expectSignedOut(browser);

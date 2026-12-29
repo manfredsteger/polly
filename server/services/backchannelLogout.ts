@@ -15,8 +15,12 @@ export const BACKCHANNEL_LOGOUT_EVENT = 'http://schemas.openid.net/event/backcha
 /** Asymmetric algorithms only: a token signed with the client secret, or with none, never counts. */
 const LOGOUT_TOKEN_ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA'];
 
-/** How old a logout token may be; the provider sends it right when the session ends. */
-const LOGOUT_TOKEN_MAX_AGE_SECONDS = 120;
+/**
+ * How old a logout token may be. The provider sends it right when the session
+ * ends; five minutes leave room for clocks that drift, and a token sent twice
+ * only ends the same session again.
+ */
+export const LOGOUT_TOKEN_MAX_AGE_SECONDS = 300;
 const CLOCK_TOLERANCE_SECONDS = 30;
 
 /** Why a call was refused; the classes the administrator sees, nothing of the token. */

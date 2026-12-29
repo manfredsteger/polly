@@ -292,23 +292,39 @@ describe('Auth account flows', () => {
       expect((await agent.get('/api/v1/auth/me')).body.user).toBeNull();
     });
 
-    it('returns the single-logout URL only for Keycloak sessions when enabled', async () => {
+    it('returns the single-logout URL only for sessions signed in through the provider, unless switched off', async () => {
       const local = await newUser();
       expect((await local.agent.post('/api/v1/auth/logout')).body).toEqual({ success: true });
 
-      const sso = await newUser();
-      await storage.updateUser(sso.id, { provider: 'keycloak' } as any);
-      process.env.SSO_SINGLE_LOGOUT = 'false';
-      expect((await sso.agent.post('/api/v1/auth/logout')).body.keycloakLogoutUrl).toBeUndefined();
-
-      const sso2 = await newUser();
-      await storage.updateUser(sso2.id, { provider: 'keycloak' } as any);
-      process.env.SSO_SINGLE_LOGOUT = 'true';
+      // An account of the provider that signed in with a password: no provider session to end.
+      const passwordSession = await newUser();
+      await storage.updateUser(passwordSession.id, { provider: 'keycloak' } as any);
       vi.spyOn(authService, 'isKeycloakEnabled').mockReturnValue(true);
-      vi.spyOn(authService, 'getDisplayConfig').mockReturnValue({ issuerUrl: 'https://idp.example/realms/polly/', clientId: 'polly-app' } as any);
-      const url = (await sso2.agent.post('/api/v1/auth/logout')).body.keycloakLogoutUrl as string;
-      expect(url).toMatch(/^https:\/\/idp\.example\/realms\/polly\/protocol\/openid-connect\/logout\?post_logout_redirect_uri=/);
-      expect(url).toContain('client_id=polly-app');
+      expect((await passwordSession.agent.post('/api/v1/auth/logout')).body).toEqual({ success: true });
+
+      const endSession = vi.spyOn(authService, 'buildEndSessionUrl')
+        .mockImplementation((idToken) => `https://idp.example/realms/polly/protocol/openid-connect/logout?id_token_hint=${idToken}&client_id=polly-app`);
+      vi.spyOn(authService, 'initiateKeycloakLogin').mockResolvedValue({ authUrl: 'https://idp.example/auth', codeVerifier: 'cv', state: 'st-4' });
+      async function providerSession() {
+        const user = await newUser();
+        const account = (await storage.getUser(user.id))!;
+        vi.spyOn(authService, 'handleKeycloakCallback').mockImplementationOnce(async (_code, _verifier, req) => {
+          req.providerLogin = { sub: 'sub-alex', sid: 'sid-alex', idToken: 'id-token-of-alex' };
+          return account;
+        });
+        const agent = request.agent(app);
+        await agent.get('/api/v1/auth/keycloak');
+        expect((await agent.get('/api/v1/auth/keycloak/callback?code=c&state=st-4')).headers.location).toBe('/');
+        return agent;
+      }
+
+      process.env.SSO_SINGLE_LOGOUT = 'false';
+      expect((await (await providerSession()).post('/api/v1/auth/logout')).body).toEqual({ success: true });
+
+      delete process.env.SSO_SINGLE_LOGOUT;
+      const url = (await (await providerSession()).post('/api/v1/auth/logout')).body.keycloakLogoutUrl as string;
+      expect(url).toContain('id_token_hint=id-token-of-alex');
+      expect(endSession).toHaveBeenCalledWith('id-token-of-alex');
     });
   });
 });

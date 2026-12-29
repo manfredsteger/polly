@@ -160,6 +160,20 @@ export const authService = {
     return { configuration: oidcConfig, clientId: config.clientId };
   },
 
+  /**
+   * RP-initiated logout: the end_session_endpoint of the discovery document
+   * with id_token_hint, client_id and post_logout_redirect_uri. Null when the
+   * provider names no such endpoint.
+   */
+  buildEndSessionUrl(idToken: string): string | null {
+    if (!oidcConfig || !oidcConfig.serverMetadata().end_session_endpoint) return null;
+    return client.buildEndSessionUrl(oidcConfig, {
+      id_token_hint: idToken,
+      // Land on the public homepage after signing out, not the login page.
+      post_logout_redirect_uri: getBaseUrl(),
+    }).href;
+  },
+
   getDisplayConfig(): {
     configured: boolean;
     enabled: boolean;

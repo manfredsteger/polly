@@ -493,51 +493,38 @@ router.post('/resend-verification', requireAuth, async (req, res) => {
   }
 });
 
-// Build the Keycloak RP-initiated logout (end-session) URL so the browser can
-// terminate the IdP SSO session, not just the local app session.
-// Gated behind SSO_SINGLE_LOGOUT=true (default: off) because the
-// post_logout_redirect_uri must be registered in the Keycloak client; an
-// unregistered URI makes Keycloak show an error page instead of returning.
-async function buildKeycloakLogoutUrl(): Promise<string | null> {
-  if (process.env.SSO_SINGLE_LOGOUT?.toLowerCase() !== 'true') {
-    console.log('[SLO] skipped: SSO_SINGLE_LOGOUT is not "true"');
+// RP-initiated logout: a session signed in through the provider sends the
+// browser on to the provider's end_session_endpoint (from the discovery
+// document) with id_token_hint, so the provider session ends as well. On by
+// default; SSO_SINGLE_LOGOUT=false keeps signing out local to Polly. The
+// post_logout_redirect_uri (APP_URL) must be registered at the provider.
+// The address holds the ID token: it is never written to the log.
+function buildProviderLogoutUrl(idToken: string | undefined): string | null {
+  if (!idToken) return null;
+  if (process.env.SSO_SINGLE_LOGOUT?.trim().toLowerCase() === 'false') {
+    console.log('[SLO] skipped: SSO_SINGLE_LOGOUT is "false"');
     return null;
   }
   if (!authService.isKeycloakEnabled()) {
     console.log('[SLO] skipped: Keycloak is not enabled');
     return null;
   }
-
-  const cfg = authService.getDisplayConfig();
-  if (!cfg.issuerUrl || !cfg.clientId) {
-    console.log('[SLO] skipped: missing issuerUrl or clientId', { issuerUrl: cfg.issuerUrl, clientId: cfg.clientId });
-    return null;
-  }
-
-  const { getBaseUrl } = await import('../utils/baseUrl');
-  // Land on the public homepage after SSO logout, not the login page.
-  const postLogoutRedirectUri = getBaseUrl();
-  const endSession = `${cfg.issuerUrl.replace(/\/+$/, '')}/protocol/openid-connect/logout`;
-  return `${endSession}?post_logout_redirect_uri=${encodeURIComponent(postLogoutRedirectUri)}&client_id=${encodeURIComponent(cfg.clientId)}`;
+  const url = authService.buildEndSessionUrl(idToken);
+  if (!url) console.log('[SLO] skipped: the provider names no end_session_endpoint');
+  return url;
 }
 
 // Logout
 router.post('/logout', async (req, res) => {
-  // Only Keycloak-provisioned sessions get single-logout; local accounts are unaffected.
+  // Only sessions signed in through the provider get single logout; local sessions are unaffected.
   let keycloakLogoutUrl: string | null = null;
   try {
-    const userId = req.session?.userId;
-    if (userId) {
-      const user = await storage.getUser(userId);
-      if (user?.provider === 'keycloak') {
-        keycloakLogoutUrl = await buildKeycloakLogoutUrl();
-        console.log('[SLO] keycloak session logout, url =', keycloakLogoutUrl);
-      } else {
-        console.log('[SLO] not a keycloak session, provider =', user?.provider);
-      }
+    if (req.session?.userId && req.session.providerLogin) {
+      keycloakLogoutUrl = buildProviderLogoutUrl(req.session.providerLogin.idToken);
+      if (keycloakLogoutUrl) console.log('[SLO] provider session signed out, the browser goes on to the provider');
     }
   } catch (err) {
-    console.error('Logout: failed to build Keycloak logout URL:', err);
+    console.error('Logout: failed to build the provider logout address:', err instanceof Error ? err.message : err);
   }
 
   req.session.destroy((err: Error | null) => {

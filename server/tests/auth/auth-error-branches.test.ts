@@ -373,36 +373,65 @@ describe('Email verification and logout', () => {
     expect((await user.agent.post('/api/v1/auth/resend-verification')).status).toBe(500);
   });
 
-  it('builds a Keycloak single-logout URL for SSO sessions', async () => {
+  /** A session signed in through the provider (callback mocked), holding its provider session. */
+  async function providerSessionAgent() {
     const user = await newUser();
-    process.env.SSO_SINGLE_LOGOUT = 'true';
+    const account = (await storage.getUser(user.id))!;
     vi.spyOn(authService, 'isKeycloakEnabled').mockReturnValue(true);
-    vi.spyOn(authService, 'getDisplayConfig').mockReturnValue({
-      configured: true, enabled: true, issuerUrl: 'https://sso.example.com/realms/kita/', clientId: 'polly app', hasClientSecret: true, callbackUrl: '',
+    vi.spyOn(authService, 'initiateKeycloakLogin').mockResolvedValue({ authUrl: 'https://sso.example.com/auth', codeVerifier: 'verifier', state: 'st-logout' });
+    vi.spyOn(authService, 'handleKeycloakCallback').mockImplementationOnce(async (_code, _verifier, req) => {
+      req.providerLogin = { sub: 'sub-alex', sid: 'sid-alex', idToken: 'id-token-of-alex' };
+      return account;
     });
-    const real = await storage.getUser(user.id);
-    vi.spyOn(storage, 'getUser').mockResolvedValue({ ...real!, provider: 'keycloak' } as any);
+    const agent = request.agent(app);
+    await agent.get('/api/v1/auth/keycloak');
+    expect((await agent.get('/api/v1/auth/keycloak/callback?code=c&state=st-logout')).headers.location).toBe('/');
+    return agent;
+  }
 
-    const res = await user.agent.post('/api/v1/auth/logout');
+  it('builds the single-logout URL from the discovery document for sessions signed in through the provider', async () => {
+    const endSession = vi.spyOn(authService, 'buildEndSessionUrl').mockReturnValue('https://sso.example.com/realms/kita/protocol/openid-connect/logout?id_token_hint=id-token-of-alex&client_id=polly');
+    const agent = await providerSessionAgent();
+    const res = await agent.post('/api/v1/auth/logout');
     expect(res.status).toBe(200);
-    expect(res.body.keycloakLogoutUrl).toMatch(/^https:\/\/sso\.example\.com\/realms\/kita\/protocol\/openid-connect\/logout\?post_logout_redirect_uri=.+&client_id=polly%20app$/);
+    expect(res.body.keycloakLogoutUrl).toBe('https://sso.example.com/realms/kita/protocol/openid-connect/logout?id_token_hint=id-token-of-alex&client_id=polly');
+    expect(endSession).toHaveBeenCalledWith('id-token-of-alex');
   });
 
   it.each([
-    ['single logout disabled', { SSO_SINGLE_LOGOUT: 'false' }, true, 'https://sso.example.com', 'polly'],
-    ['keycloak disabled', { SSO_SINGLE_LOGOUT: 'true' }, false, 'https://sso.example.com', 'polly'],
-    ['incomplete client config', { SSO_SINGLE_LOGOUT: 'true' }, true, '', 'polly'],
-  ] as const)('skips single logout when %s', async (_name, env, enabled, issuerUrl, clientId) => {
-    const user = await newUser();
+    ['single logout switched off', { SSO_SINGLE_LOGOUT: 'false' }, true, 'url'],
+    ['single logout switched off (upper case)', { SSO_SINGLE_LOGOUT: 'FALSE' }, true, 'url'],
+    ['keycloak disabled', {}, false, 'url'],
+    ['the provider names no end_session_endpoint', {}, true, null],
+  ] as const)('skips single logout when %s', async (_name, env, enabled, endSessionUrl) => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(authService, 'buildEndSessionUrl').mockReturnValue(endSessionUrl === null ? null : 'https://sso.example.com/logout');
+    const agent = await providerSessionAgent();
     Object.assign(process.env, env);
     vi.spyOn(authService, 'isKeycloakEnabled').mockReturnValue(enabled);
-    vi.spyOn(authService, 'getDisplayConfig').mockReturnValue({ configured: true, enabled, issuerUrl, clientId, hasClientSecret: true, callbackUrl: '' });
-    const real = await storage.getUser(user.id);
-    vi.spyOn(storage, 'getUser').mockResolvedValue({ ...real!, provider: 'keycloak' } as any);
-    const res = await user.agent.post('/api/v1/auth/logout');
+    const res = await agent.post('/api/v1/auth/logout');
     expect(res.status).toBe(200);
     expect(res.body.keycloakLogoutUrl).toBeUndefined();
+  });
+
+  it('gives a local session no provider address, also for an account of the provider', async () => {
+    const user = await newUser();
+    await storage.updateUser(user.id, { provider: 'keycloak' } as any);
+    vi.spyOn(authService, 'isKeycloakEnabled').mockReturnValue(true);
+    const endSession = vi.spyOn(authService, 'buildEndSessionUrl');
+    const res = await user.agent.post('/api/v1/auth/logout');
+    expect(res.body).toEqual({ success: true });
+    expect(endSession).not.toHaveBeenCalled();
+  });
+
+  it('still logs out when the provider address cannot be built', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(authService, 'buildEndSessionUrl').mockImplementation(() => { throw new Error('no discovery'); });
+    const agent = await providerSessionAgent();
+    const res = await agent.post('/api/v1/auth/logout');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true });
+    expect((await agent.get('/api/v1/auth/me')).body.user).toBeNull();
   });
 
   it('still logs out when the user lookup fails, and reports destroy errors', async () => {

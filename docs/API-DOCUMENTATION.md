@@ -52,7 +52,7 @@ Die API unterstützt zwei Authentifizierungsmethoden:
 
 Session wird bei Login und Registrierung regeneriert (Session-Fixation-Schutz).
 
-Eine Session gilt nur, solange sich Passwort und zweiter Faktor des Kontos nicht ändern: Nach `change-password`, `reset-password`, dem Setzen des Passworts durch einen Admin sowie dem Ein- oder Ausschalten und dem Admin-Reset der MFA enden alle anderen Sessions des Kontos bei ihrer nächsten Anfrage (401 wie ohne Anmeldung); die Session, die selbst ändert, bleibt angemeldet. Ein neues Passwort macht außerdem alle vorher verschickten Reset-Links ungültig.
+Eine Session gilt nur, solange sich Passwort und zweiter Faktor des Kontos nicht ändern: Nach `change-password`, `reset-password`, dem Setzen des Passworts durch einen Admin sowie dem Ein- oder Ausschalten und dem Admin-Reset der MFA enden alle anderen Sessions des Kontos bei ihrer nächsten Anfrage (401 wie ohne Anmeldung); die Session, die selbst ändert, bleibt angemeldet. Ein neues Passwort macht außerdem alle vorher verschickten Reset-Links und Links zum Bestätigen einer neuen E-Mail-Adresse ungültig.
 
 ---
 

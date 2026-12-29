@@ -16,6 +16,13 @@ import type { AddressInfo } from 'node:net';
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
 import { SignJWT, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
 
+// Node 24.5 and later (the version Polly runs on); the @types/node of the
+// lockfile does not know these two functions yet.
+const trustStore = tls as typeof tls & {
+  getCACertificates(type: 'default'): string[];
+  setDefaultCACertificates(certificates: string[]): void;
+};
+
 export const BACKCHANNEL_LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 
 export interface StandInIdentity {
@@ -213,7 +220,7 @@ export async function startStandInProvider(options: StandInOptions = {}): Promis
     async close() {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      if (trustedBefore) tls.setDefaultCACertificates(trustedBefore);
+      if (trustedBefore) trustStore.setDefaultCACertificates(trustedBefore);
     },
   };
 
@@ -333,8 +340,8 @@ export async function startStandInProvider(options: StandInOptions = {}): Promis
   if (!issuer) issuer = `https://127.0.0.1:${port}`;
   if (!browserBase) browserBase = issuer;
 
-  const trustedBefore = options.trustCertificate === false ? null : tls.getCACertificates('default');
-  if (trustedBefore) tls.setDefaultCACertificates([...trustedBefore, tlsMaterial.cert]);
+  const trustedBefore = options.trustCertificate === false ? null : trustStore.getCACertificates('default');
+  if (trustedBefore) trustStore.setDefaultCACertificates([...trustedBefore, tlsMaterial.cert]);
 
   return provider;
 }

@@ -73,7 +73,8 @@ function person(options: { sid?: boolean } = {}): Person {
 
 /** A new provider session of the same person (another browser: another `sid`). */
 function anotherBrowserOf(p: Person, options: { sid?: boolean } = {}): StandInIdentity {
-  const { sid: _old, ...rest } = p.identity;
+  const rest: StandInIdentity = { ...p.identity };
+  delete rest.sid;
   return options.sid === false ? rest : { ...rest, sid: `sid-${randomUUID()}` };
 }
 
@@ -492,10 +493,8 @@ describe('Signing out of a provider session', () => {
       try { return JSON.stringify(a); } catch { return String(a); }
     };
     for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-      const original = console[method].bind(console);
       vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
         lines.push(args.map(text).join(' '));
-        original(...args);
       });
     }
     const alex = person();

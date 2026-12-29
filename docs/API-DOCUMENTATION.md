@@ -109,6 +109,59 @@ Beendet die aktive Session.
 { "success": true }
 ```
 
+Wurde die Session über den Identity Provider angemeldet und nennt dessen
+Discovery-Dokument einen `end_session_endpoint`, kommt `keycloakLogoutUrl`
+hinzu: diese Adresse mit `id_token_hint`, `client_id` und
+`post_logout_redirect_uri` (APP_URL). Der Browser ruft sie auf, damit auch die
+Sitzung beim Provider endet. `SSO_SINGLE_LOGOUT=false` schaltet das ab; lokale
+Sessions und Sessions von vor diesem Update erhalten keine Adresse.
+
+```json
+{ "success": true, "keycloakLogoutUrl": "https://idp.example.com/realms/polly/protocol/openid-connect/logout?id_token_hint=…&post_logout_redirect_uri=https%3A%2F%2Fpolly.example.com&client_id=polly" }
+```
+
+---
+
+### `POST /api/v1/idm/backchannel-logout`
+
+Back-Channel-Logout (OpenID Connect Back-Channel Logout 1.0). Der Identity
+Provider ruft die Adresse von seinem Server aus auf, wenn eine Sitzung dort
+endet (Abmelden in einer anderen Anwendung, Sitzungen durch einen Admin
+beendet, Konto gesperrt). Polly beendet dann sofort die passenden Sessions:
+alle mit dieser `sid`; ohne `sid` alle des Kontos `sub`; dazu die Sessions des
+Kontos, die keine `sid` des Providers tragen (vor diesem Update angemeldet).
+
+Eigenes Präfix `/api/v1/idm`, nicht unter `/api/v1/auth` oder `/api/v1/admin`.
+Die Route gibt es nur, wenn die Anmeldung über den Provider konfiguriert ist.
+
+**Auth:** Keine Session, kein Cookie; Beleg ist das signierte Logout-Token.
+Geprüft wird nach Abschnitt 2.6: Signatur mit einem veröffentlichten Schlüssel
+des Providers (`jwks_uri`), nur asymmetrische Verfahren, `iss`, `aud` = Client
+von Polly, `iat` höchstens zwei Minuten alt, `events` mit
+`http://schemas.openid.net/event/backchannel-logout`, `sid` oder `sub`, kein
+`nonce`.
+
+**Rate Limiting:** 1200 Aufrufe je Adresse in 15 Minuten.
+
+**Request Body** (`application/x-www-form-urlencoded`):
+
+| Feld | Typ | Pflicht | Beschreibung |
+|------|-----|---------|--------------|
+| `logout_token` | string | ✅ | Signiertes Logout-Token (JWT) |
+
+**Responses:**
+
+| Status | Bedeutung |
+|--------|-----------|
+| `200` | Angenommen, leerer Inhalt – gleich, ob eine Session bestand |
+| `400` | `{ "error": "invalid_request" }` – Token fehlt oder verletzt eine Regel; nichts beendet |
+| `429` | Zu viele Aufrufe von dieser Adresse (`Retry-After`) |
+| `503` | Schlüssel des Providers nicht abrufbar; nichts beendet |
+
+Alle Antworten tragen `Cache-Control: no-store`. Uhrzeit und Ergebnis des
+letzten angenommenen und des letzten abgelehnten Aufrufs zeigt
+`GET /api/v1/oidc-config` (`backchannelLogout`).
+
 ---
 
 ### `POST /api/v1/auth/register`
@@ -1862,7 +1915,12 @@ SMTP-Verbindung testen.
 
 #### `GET /api/v1/oidc-config`
 
-OpenID Connect Konfiguration anzeigen.
+OpenID Connect Konfiguration anzeigen, mit der beim Provider einzutragenden
+Adresse des Back-Channel-Logouts (`backchannelLogoutUrl`) und dem, was Polly
+dort empfangen hat (`backchannelLogout`: `lastAccepted` mit `at` und `outcome`
+`session_ended` | `no_session`, `lastRefused` mit `at` und `reason`; jeweils
+`null`, solange kein solcher Aufruf kam). Nur Zeiten und Klassen, nichts aus
+den Tokens.
 
 **Auth:** Admin
 

@@ -362,8 +362,72 @@ access so the policy configured in the Admin Panel takes effect again.
 | `KEYCLOAK_ADMIN_CLIENT_SECRET` | Client secret for Keycloak Admin API calls. Defaults to `KEYCLOAK_CLIENT_SECRET` if not set | — |
 | `SSO_BUTTON_LABEL` | Custom login button text (default: "Login with Keycloak"). Also configurable in Admin → Authentication | `Kita Hub Login` |
 | `HIDE_LOGIN_FORM` | Hide the local username+password login form. Set to `true` when SSO is the primary login method | `false` |
+| `SSO_SINGLE_LOGOUT` | Signing out of a session that was signed in through the provider also ends the provider session (end_session_endpoint of the discovery document, with `id_token_hint`). On by default when the provider names such an endpoint; `false` signs out of Polly only. `<APP_URL>` must be a "Valid post logout redirect URI" of the client | `true` |
 
 > **Legacy alias:** `KEYCLOAK_URL` (same as `KEYCLOAK_AUTH_SERVER_URL`)
+
+#### Sessions that end at the provider (back-channel logout)
+
+When a session ends at the identity provider – the person signs out in
+another application, an administrator ends the sessions, the account is
+locked, the password is changed with "sign out everywhere" – the provider can
+tell Polly from its server, and Polly ends the matching session at once
+(OpenID Connect Back-Channel Logout 1.0). Without it, a Polly session runs on
+until it is idle for 24 hours.
+
+**What to enter at the provider.** In the Keycloak client of Polly, set
+**Backchannel logout URL** to
+
+```
+<APP_URL>/api/v1/idm/backchannel-logout
+```
+
+and switch on **Backchannel logout session required**. Admin → Authentication
+shows the exact address in the card of the Keycloak settings. Other providers
+call the setting "back-channel logout URI" and "session required" (`sid`).
+
+- The route lives under `/api/v1/idm`, apart from `/api/v1/auth` and
+  `/api/v1/admin`: if your reverse proxy closes those two prefixes to the
+  outside, the provider still reaches this one. It must be reachable from the
+  provider's **server**; it carries no cookie and needs none.
+- Polly checks every logout token against the keys the provider publishes
+  (`jwks_uri` of its discovery document): signature with an asymmetric
+  algorithm, issuer, audience (Polly's client ID), a fresh `iat` (two minutes,
+  so the clocks of both servers must be right), the back-channel logout event,
+  `sid` or `sub`, no `nonce`. Anything else is refused with `400`.
+- It has its own limit of 1200 calls per address in 15 minutes, enough for the
+  burst a provider sends when an administrator signs everybody out.
+
+**Signing in works without it.** If the address is not entered, the provider
+sends no `sid`, or its keys cannot be fetched (Polly answers the provider
+`503` then, and ends nothing), signing in through the provider works exactly
+as before; sessions just do not end when they end at the provider.
+
+**Sessions opened before the update** hold nothing of the provider session.
+Polly cannot tell which provider session they belong to, so the first valid
+logout token that names the account (`sub`) ends all of that account's
+sessions without a provider `sid`, with or without a `sid` in the token. New
+sign-ins keep `sub`, `sid` and the ID token, and a token for one `sid` ends
+exactly that session; the account's other browsers stay signed in. Signing
+out of a session opened before the update stays local to Polly (there is no
+ID token for `id_token_hint`).
+
+**Check that it works.** Sign in to Polly through the provider, then end that
+session at the provider (in Keycloak: *Sessions* → *Sign out*, or sign out in
+the account console). Polly's next request in that browser lands on the
+signed-out start page. Admin → Authentication then shows *Last accepted call*
+with the time and "session ended". *No call received yet* means the provider
+never called (address not entered, or not reachable from the provider's
+server); *Last refused call* names the class of the reason (for example
+signature, issuer, audience, time). The server log has one line per call
+(`[Back-channel logout] accepted: …` / `refused: …`), never with the token or
+anything of the person.
+
+A request of that browser that is still running while the session ends must
+not write the session back; Polly remembers the ended sessions for that in the
+memory of its process. When you run several Polly instances behind a load
+balancer, a request running in one instance while another ends the session can
+still write it back. A single instance – the usual set-up – is not affected.
 
 > **Authentik example:** set `KEYCLOAK_ISSUER_URL=https://auth.example.com/application/o/polly/` plus `KEYCLOAK_CLIENT_ID` and `KEYCLOAK_CLIENT_SECRET` — `KEYCLOAK_REALM` and `KEYCLOAK_AUTH_SERVER_URL` are not required. Existing Keycloak setups keep working unchanged; role mapping supports `realm_access.roles`, `resource_access[client].roles`, and custom `role`/`roles` claims (configurable in Authentik via property mappers).
 

@@ -692,22 +692,26 @@ describe('MFA endpoints – error branches', () => {
     const user = await newUser();
     const secret = generateTotpSecret();
     await storage.updateUser(user.id, { totpSecret: secret, totpEnabled: true } as any);
+    // Switching MFA on ended the session of newUser(); sign in with the second factor.
+    const agent = request.agent(app);
+    expect((await agent.post('/api/v1/auth/login').send({ usernameOrEmail: user.username, password: user.password })).body.requiresMfa).toBe(true);
+    expect((await agent.post('/api/v1/auth/mfa/validate').send({ token: generateTotpForTest(secret) })).status).toBe(200);
 
     const vanished = vi.spyOn(storage, 'getUser').mockResolvedValue(undefined);
-    expect((await user.agent.post('/api/v1/auth/mfa/disable').send({ password: user.password })).status).toBe(404);
+    expect((await agent.post('/api/v1/auth/mfa/disable').send({ password: user.password })).status).toBe(404);
     vanished.mockRestore();
 
-    const missing = await user.agent.post('/api/v1/auth/mfa/disable').send({});
+    const missing = await agent.post('/api/v1/auth/mfa/disable').send({});
     expect(missing.body.error).toBe('TOTP-Code oder Passwort erforderlich');
 
-    const wrong = await user.agent.post('/api/v1/auth/mfa/disable').send({ password: 'wrong-password' });
+    const wrong = await agent.post('/api/v1/auth/mfa/disable').send({ password: 'wrong-password' });
     expect(wrong.body.error).toBe('Ungültiges Passwort');
 
-    const ok = await user.agent.post('/api/v1/auth/mfa/disable').send({ password: user.password });
+    const ok = await agent.post('/api/v1/auth/mfa/disable').send({ password: user.password });
     expect(ok.status).toBe(200);
     expect((await storage.getUser(user.id))?.totpEnabled).toBe(false);
 
     vi.spyOn(storage, 'getUser').mockRejectedValue(new Error('db down'));
-    expect((await user.agent.post('/api/v1/auth/mfa/disable').send({ password: user.password })).status).toBe(500);
+    expect((await agent.post('/api/v1/auth/mfa/disable').send({ password: user.password })).status).toBe(500);
   });
 });

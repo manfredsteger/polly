@@ -33,7 +33,7 @@ When reporting a vulnerability, please include:
 
 Polly implements the following security measures:
 
-- **Session-based authentication** with PostgreSQL-backed session store
+- **Session-based authentication** with PostgreSQL-backed session store; changing the password or the second factor (by the user, by a reset link or by an admin) ends every other session of the account; a new password also ends every reset link and every e-mail change link mailed before
 - **Bcrypt password hashing** with salt rounds
 - **CSRF protection** via SameSite=Lax cookies
 - **Rate limiting** on login, registration, and API endpoints

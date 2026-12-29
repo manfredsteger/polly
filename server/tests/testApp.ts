@@ -1,12 +1,9 @@
 import express, { type Express, type Request, Response, NextFunction } from 'express';
-import session from 'express-session';
 import cookieParser from 'cookie-parser';
-import createMemoryStore from 'memorystore';
 import { registerRoutes } from '../routes/index';
+import { createSessionStore, installSessions } from '../lib/session';
 import { apiRateLimiter } from '../services/apiRateLimiterService';
 import { type Server } from 'http';
-
-const MemoryStore = createMemoryStore(session);
 
 let testApp: Express | null = null;
 let testServer: Server | null = null;
@@ -40,23 +37,6 @@ export async function createTestApp(): Promise<Express> {
     next();
   });
 
-  app.use(session({
-    secret: 'test-secret-key',
-    resave: false,
-    saveUninitialized: false,
-    name: 'polly.sid',
-    cookie: {
-      secure: false,
-      httpOnly: true,
-      maxAge: 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-      path: '/',
-    },
-    store: new MemoryStore({
-      checkPeriod: 86400000,
-    }),
-  }));
-
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -66,21 +46,12 @@ export async function createTestApp(): Promise<Express> {
     next();
   });
 
-  app.use(async (req, res, next) => {
-    if (!req.session?.userId) return next();
-    if (!req.path.startsWith('/api/')) return next();
-
-    const allowedPaths = ['/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/change-password'];
-    if (allowedPaths.some(p => req.path === p)) return next();
-
-    try {
-      const { storage } = await import('../storage');
-      const user = await storage.getUser(req.session.userId);
-      if (user && (user as any).isInitialAdmin) {
-        return res.status(403).json({ error: 'Passwortänderung erforderlich', code: 'PASSWORD_CHANGE_REQUIRED' });
-      }
-    } catch {}
-    next();
+  // The session set-up of server/index.ts, with its store: DATABASE_URL points
+  // at the test database here, so sessions live in its PostgreSQL table.
+  installSessions(app, {
+    secret: 'test-secret-key',
+    secure: false,
+    store: createSessionStore(),
   });
 
   testServer = await registerRoutes(app);

@@ -265,8 +265,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: number, updates: Partial<InsertUser>): Promise<User> {
-    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
-    return user;
+    if (updates.passwordHash === undefined) {
+      const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+      return user;
+    }
+    // A new password ends every reset link mailed before it, whichever way it was set.
+    return await db.transaction(async (tx) => {
+      const [user] = await tx.update(users).set(updates).where(eq(users.id, id)).returning();
+      await tx
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.userId, id), isNull(passwordResetTokens.usedAt)));
+      return user;
+    });
   }
 
   async getAllUsers(): Promise<User[]> {

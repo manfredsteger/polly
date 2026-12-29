@@ -37,6 +37,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: tailwindcss
         update-types: [version-update:semver-major]
+      # tailwind-merge 3 supports Tailwind CSS 4 only; it moves together with tailwindcss.
+      - dependency-name: tailwind-merge
+        update-types: [version-update:semver-major]
       - dependency-name: typescript
         update-types: [version-update:semver-major]
       - dependency-name: "@types/node"

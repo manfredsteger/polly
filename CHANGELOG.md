@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Dependabot holds `drizzle-zod` below 0.8 until the Zod 4 migration: 0.8 produces Zod 4 types and fails the type check with Zod 3.
+- Dependabot holds `tailwind-merge` below 3 until the Tailwind CSS 4 migration: version 3 no longer supports Tailwind CSS 3.
 
 ## [0.1.0-beta.12] - 2026-12-29
 
